@@ -1,0 +1,13 @@
+{
+    "enable_rewrite": false,
+    "enable_multi_query": false,
+    "enable_rrf": false,
+    "enable_rerank": true,
+    "retrieval_top_k": 5,
+    "multi_query_count": 3,
+    "rrf_k": 60,
+    "rerank_top_n": 20,
+    "dense_weight": 0.5,
+    "sparse_weight": 0.5,
+    "candidate_k": 20
+}

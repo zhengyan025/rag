@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG 问答</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, "Microsoft YaHei", sans-serif; background: #f5f5f5; color: #333; }
+        .app { display: flex; height: 100vh; }
+
+        /* 左侧会话列表 */
+        .sidebar {
+            width: 260px; background: #fff; border-right: 1px solid #e8e8e8;
+            display: flex; flex-direction: column;
+        }
+        .sidebar-header {
+            padding: 16px; border-bottom: 1px solid #e8e8e8;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .sidebar-header h2 { font-size: 16px; }
+        .session-list { flex: 1; overflow-y: auto; padding: 8px; }
+        .session-item {
+            padding: 10px 12px; border-radius: 6px; cursor: pointer;
+            margin-bottom: 4px; font-size: 13px; color: #666;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            position: relative;
+        }
+        .session-item:hover { background: #f0f0f0; }
+        .session-item.active { background: #e6f4ff; color: #1677ff; font-weight: 600; }
+        .session-item .session-time { font-size: 11px; color: #bbb; margin-top: 2px; }
+
+        /* 会话操作按钮 */
+        .session-actions {
+            position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+            display: none; gap: 4px;
+        }
+        .session-item:hover .session-actions { display: flex; }
+        .btn-session-action {
+            padding: 2px 6px; border: none; border-radius: 3px;
+            background: transparent; cursor: pointer; font-size: 12px; color: #999;
+        }
+        .btn-session-action:hover { background: #e8e8e8; color: #333; }
+        .btn-session-action.btn-delete:hover { background: #fff1f0; color: #ff4d4f; }
+
+        /* 右侧主区域 */
+        .main { flex: 1; display: flex; flex-direction: column; }
+        .main-header {
+            padding: 16px 20px; background: #fff; border-bottom: 1px solid #e8e8e8;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .main-header h1 { font-size: 18px; }
+        .btn-back { padding: 6px 12px; border: 1px solid #d9d9d9; border-radius: 6px;
+            background: #fff; cursor: pointer; font-size: 13px; }
+        .btn-back:hover { background: #f5f5f5; }
+
+        /* 消息区域 */
+        .messages { flex: 1; overflow-y: auto; padding: 20px; }
+        .message { margin-bottom: 16px; max-width: 800px; }
+        .message-role { font-size: 12px; font-weight: 600; color: #999; margin-bottom: 4px; }
+        .message-content {
+            padding: 12px 16px; border-radius: 8px; font-size: 14px;
+            line-height: 1.7; white-space: pre-wrap; word-break: break-word;
+        }
+        .message-user .message-content { background: #1677ff; color: #fff; margin-left: 40px; }
+        .message-assistant .message-content { background: #fff; border: 1px solid #e8e8e8; margin-left: 40px; }
+
+        /* 引用卡片 */
+        .citation-card {
+            background: #fafafa; border: 1px solid #e8e8e8; border-radius: 6px;
+            padding: 10px 12px; margin-top: 8px; margin-left: 40px;
+            max-width: 800px;
+        }
+        .citation-header { font-size: 12px; color: #1677ff; margin-bottom: 4px; }
+        .citation-content { font-size: 12px; color: #666; line-height: 1.6;
+            max-height: 80px; overflow: hidden; text-overflow: ellipsis;
+            white-space: pre-wrap; word-break: break-word; }
+        .citation-score { font-size: 11px; color: #bbb; margin-top: 4px; }
+
+        /* 反馈按钮 */
+        .feedback-row { display: flex; gap: 6px; margin-top: 6px; margin-left: 40px; }
+        .btn-feedback {
+            padding: 3px 10px; border: 1px solid #d9d9d9; border-radius: 4px;
+            background: #fff; cursor: pointer; font-size: 12px; color: #666;
+        }
+        .btn-feedback:hover { border-color: #1677ff; color: #1677ff; }
+
+        /* 输入区域 */
+        .input-area {
+            padding: 16px 20px; background: #fff; border-top: 1px solid #e8e8e8;
+        }
+        .input-row { display: flex; gap: 8px; }
+        .query-input {
+            flex: 1; padding: 12px 16px; border: 1px solid #d9d9d9; border-radius: 8px;
+            font-size: 14px; outline: none; resize: none; min-height: 44px; max-height: 120px;
+        }
+        .query-input:focus { border-color: #1677ff; }
+        .btn-send {
+            padding: 12px 24px; background: #1677ff; color: #fff; border: none;
+            border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600;
+        }
+        .btn-send:hover { background: #0958d9; }
+        .btn-send:disabled { background: #d9d9d9; cursor: not-allowed; }
+
+        /* 空状态 */
+        .empty-chat { text-align: center; padding: 80px 0; color: #ccc; }
+        .empty-chat p { font-size: 16px; margin-bottom: 8px; }
+        .empty-chat .hint { font-size: 13px; }
+
+        /* 加载状态 */
+        .loading-dots { display: inline-block; }
+        .loading-dots span {
+            display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+            background: #1677ff; margin: 0 2px; animation: bounce 1.4s infinite both;
+        }
+        .loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+        .loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes bounce {
+            0%, 80%, 100% { transform: translateY(0); }
+            40% { transform: translateY(-8px); }
+        }
+
+        /* 流式光标动画 */
+        .stream-cursor {
+            display: inline-block; width: 2px; height: 16px;
+            background: #1677ff; animation: blink 0.8s infinite;
+            vertical-align: text-bottom;
+        }
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        /* 流式模式选择器 */
+        .stream-mode-row {
+            display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
+            font-size: 13px; color: #666;
+        }
+        .stream-mode-row select {
+            padding: 4px 8px; border: 1px solid #d9d9d9; border-radius: 4px;
+            font-size: 13px; outline: none;
+        }
+        .stream-mode-row select:focus { border-color: #1677ff; }
+
+        /* 引用查看按钮 */
+        .btn-view-citations {
+            padding: 4px 12px; border: 1px solid #1677ff; border-radius: 4px;
+            background: #fff; color: #1677ff; cursor: pointer; font-size: 12px;
+            margin-top: 8px; margin-left: 40px;
+        }
+        .btn-view-citations:hover { background: #e6f4ff; }
+
+        /* 引用弹框 */
+        .citation-modal-overlay {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+            z-index: 1000; justify-content: center; align-items: center;
+        }
+        .citation-modal-overlay.active { display: flex; }
+        .citation-modal {
+            background: #fff; border-radius: 12px; padding: 24px; width: 600px;
+            max-height: 70vh; overflow-y: auto; position: relative;
+        }
+        .citation-modal-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #e8e8e8;
+        }
+        .citation-modal-header h3 { font-size: 16px; }
+        .citation-modal-close {
+            width: 28px; height: 28px; border: none; border-radius: 50%;
+            background: #f0f0f0; cursor: pointer; font-size: 16px; color: #666;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .citation-modal-close:hover { background: #e0e0e0; }
+        .citation-item {
+            padding: 12px; border: 1px solid #e8e8e8; border-radius: 8px;
+            margin-bottom: 10px;
+        }
+        .citation-item-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 8px; font-size: 13px;
+        }
+        .citation-item-source { font-weight: 600; color: #1677ff; }
+        .citation-item-score { font-size: 12px; color: #999; }
+        .citation-item-content { font-size: 13px; color: #555; line-height: 1.6;
+            white-space: pre-wrap; word-break: break-word; }
+
+        /* 重命名输入框 */
+        .rename-input {
+            width: 100%; padding: 4px 8px; border: 1px solid #1677ff; border-radius: 4px;
+            font-size: 13px; outline: none;
+        }
+
+        /* 历史搜索（搜索框 + 结果） */
+        .search-row {
+            display: flex; gap: 6px; padding: 8px 12px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        .search-input {
+            flex: 1; padding: 6px 10px; border: 1px solid #d9d9d9; border-radius: 6px;
+            font-size: 13px; outline: none;
+        }
+        .search-input:focus { border-color: #1677ff; }
+        .btn-search {
+            padding: 6px 12px; border: none; border-radius: 6px;
+            background: #1677ff; color: #fff; cursor: pointer; font-size: 13px;
+        }
+        .btn-search:hover { background: #0958d9; }
+        .search-meta {
+            padding: 6px 12px; font-size: 12px; color: #999;
+            background: #fafafa; border-bottom: 1px solid #f0f0f0;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .search-meta .btn-clear-search {
+            border: none; background: transparent; color: #1677ff;
+            cursor: pointer; font-size: 12px; padding: 0;
+        }
+        .search-result-item {
+            padding: 10px 12px; border-bottom: 1px solid #f5f5f5; cursor: pointer;
+        }
+        .search-result-item:hover { background: #f0f7ff; }
+        .search-result-title {
+            font-size: 13px; font-weight: 600; color: #333; margin-bottom: 4px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .search-result-meta { font-size: 11px; color: #bbb; margin-bottom: 6px; }
+        .search-hit {
+            padding: 4px 6px; margin-bottom: 4px; border-radius: 4px;
+            background: #f9f9f9; font-size: 12px; color: #555; line-height: 1.5;
+            border-left: 2px solid #1677ff;
+        }
+        .search-hit-role { font-size: 10px; color: #1677ff; font-weight: 600; margin-right: 4px; }
+        .search-hit mark { background: #fff1a8; color: #333; padding: 0 1px; border-radius: 2px; }
+        .search-empty { padding: 20px; text-align: center; color: #ccc; font-size: 13px; }
+
+        /* 搜索跳转闪烁高亮 */
+        .message.flash {
+            animation: flashHighlight 0.5s ease-in-out 3;
+        }
+        @keyframes flashHighlight {
+            0%, 100% { background: transparent; }
+            50% { background: #fff1a8; }
+        }
+        .message-content mark {
+            background: #fff1a8; color: #333; padding: 0 1px; border-radius: 2px;
+        }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <!-- 左侧会话列表 -->
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <h2>对话历史</h2>
+                <button class="btn-back" onclick="newSession()">+ 新对话</button>
+            </div>
+            <div class="search-row">
+                <input type="text" class="search-input" id="history-search-input"
+                       placeholder="搜索历史问答..." autocomplete="off"
+                       onkeydown="if(event.key==='Enter'){event.preventDefault();searchHistory()}">
+                <button class="btn-search" onclick="searchHistory()">搜索</button>
+            </div>
+            <div class="search-meta" id="search-meta" style="display:none;">
+                <span id="search-meta-text"></span>
+                <button class="btn-clear-search" onclick="clearSearch()">清除搜索</button>
+            </div>
+            <div class="session-list" id="session-list"></div>
+        </div>
+
+        <!-- 右侧主区域 -->
+        <div class="main">
+            <div class="main-header">
+                <h1 id="kb-title">RAG 问答</h1>
+                <button class="btn-back" onclick="location.href='/ui/kb.html'">返回知识库</button>
+            </div>
+
+            <div class="messages" id="messages">
+                <div class="empty-chat" id="empty-chat">
+                    <p>向知识库提问</p>
+                    <p class="hint">系统会从知识库中检索相关内容并生成回答</p>
+                </div>
+            </div>
+
+            <div class="input-area">
+                <div class="stream-mode-row">
+                    <span>流式模式：</span>
+                    <select id="stream-mode">
+                        <option value="sync">同步（等待完整回答）</option>
+                        <option value="sse">SSE 流式</option>
+                        <option value="ws">WebSocket 流式</option>
+                        <option value="http">HTTP 流式</option>
+                    </select>
+                </div>
+                <div class="input-row">
+                    <textarea class="query-input" id="query-input" placeholder="输入你的问题..."
+                              onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMessage()}"></textarea>
+                    <button class="btn-send" id="send-btn" onclick="sendMessage()">发送</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 引用弹框 -->
+    <div class="citation-modal-overlay" id="citation-modal-overlay" onclick="closeCitationModal(event)">
+        <div class="citation-modal" onclick="event.stopPropagation()">
+            <div class="citation-modal-header">
+                <h3>引用片段 (<span id="citation-count">0</span>)</h3>
+                <button class="citation-modal-close" onclick="closeCitationModal()">&#215;</button>
+            </div>
+            <div id="citation-list"></div>
+        </div>
+    </div>
+
+    <script>
+        // 从 URL 获取 kb_id
+        const urlParams = new URLSearchParams(window.location.search);
+        const KB_ID = urlParams.get('kb_id') || '';
+        let currentSessionId = null;
+
+        if (!KB_ID) {
+            document.getElementById('kb-title').textContent = '请指定知识库';
+        }
+
+        // 页面加载时先检查登录状态
+        (async function() {
+            try {
+                const resp = await fetch('/api/auth/me');
+                if (!resp.ok) {
+                    location.href = '/ui/kb.html';
+                    return;
+                }
+                loadSessions();
+            } catch (e) {
+                location.href = '/ui/kb.html';
+            }
+        })();
+
+        // ── 会话管理 ──────────────────────────────────
+
+        async function loadSessions() {
+            if (!KB_ID) return;
+            const resp = await fetch(`/api/chat/sessions?kb_id=${KB_ID}`);
+            const result = await resp.json();
+            const list = document.getElementById('session-list');
+            list.innerHTML = '';
+
+            if (result.data.items.length === 0) {
+                list.innerHTML = '<div style="padding:20px;text-align:center;color:#ccc;font-size:13px;">暂无对话</div>';
+                return;
+            }
+
+            result.data.items.forEach(s => {
+                const div = document.createElement('div');
+                div.className = 'session-item' + (s.id === currentSessionId ? ' active' : '');
+                div.dataset.sessionId = s.id;
+                div.onclick = (e) => {
+                    // 点击操作按钮时不切换会话
+                    if (e.target.closest('.btn-session-action')) return;
+                    loadMessages(s.id);
+                };
+                div.innerHTML = `
+                    <div style="overflow:hidden;text-overflow:ellipsis;">${escHTML(s.title)}</div>
+                    <div class="session-time">${s.created_at || ''}</div>
+                    <div class="session-actions">
+                        <button class="btn-session-action" title="重命名" onclick="startRename('${s.id}', this)">&#9998;</button>
+                        <button class="btn-session-action btn-delete" title="删除" onclick="deleteSession('${s.id}')">&#10005;</button>
+                    </div>
+                `;
+                list.appendChild(div);
+            });
+        }
+
+        async function newSession() {
+            currentSessionId = null;
+            document.getElementById('messages').innerHTML = `
+                <div class="empty-chat">
+                    <p>向知识库提问</p>
+                    <p class="hint">系统会从知识库中检索相关内容并生成回答</p>
+                </div>`;
+            document.getElementById('kb-title').textContent = 'RAG 问答';
+            document.getElementById('query-input').focus();
+            loadSessions();
+        }
+
+        // 重命名会话
+        async function startRename(sessionId, btn) {
+            const item = btn.closest('.session-item');
+            const titleEl = item.querySelector('div:first-child');
+            const oldTitle = titleEl.textContent;
+
+            // 替换为输入框
+            const input = document.createElement('input');
+            input.className = 'rename-input';
+            input.value = oldTitle;
+            titleEl.replaceWith(input);
+            input.focus();
+            input.select();
+
+            // 隐藏操作按钮
+            item.querySelector('.session-actions').style.display = 'none';
+
+            async function doRename() {
+                const newTitle = input.value.trim();
+                if (newTitle && newTitle !== oldTitle) {
+                    await fetch(`/api/chat/sessions/${sessionId}`, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ title: newTitle }),
+                    });
+                }
+                loadSessions();
+                // 如果当前正在查看这个会话，更新标题
+                if (sessionId === currentSessionId) {
+                    document.getElementById('kb-title').textContent = newTitle || oldTitle;
+                }
+            }
+
+            input.onkeydown = (e) => {
+                if (e.key === 'Enter') { e.preventDefault(); doRename(); }
+                if (e.key === 'Escape') { loadSessions(); }
+            };
+            input.onblur = () => doRename();
+        }
+
+        // 删除会话
+        async function deleteSession(sessionId) {
+            if (!confirm('确定要删除这个对话吗？删除后不可恢复。')) return;
+
+            await fetch(`/api/chat/sessions/${sessionId}`, { method: 'DELETE' });
+
+            // 如果删除的是当前会话，清空消息区
+            if (sessionId === currentSessionId) {
+                currentSessionId = null;
+                document.getElementById('messages').innerHTML = `
+                    <div class="empty-chat">
+                        <p>向知识库提问</p>
+                        <p class="hint">系统会从知识库中检索相关内容并生成回答</p>
+                    </div>`;
+                document.getElementById('kb-title').textContent = 'RAG 问答';
+            }
+
+            loadSessions();
+        }
+
+        async function loadMessages(sessionId) {
+            currentSessionId = sessionId;
+            loadSessions();
+
+            const resp = await fetch(`/api/chat/sessions/${sessionId}/messages`);
+            const result = await resp.json();
+            const messages = result.data.items;
+            const session = result.data.session;
+
+            if (session) {
+                document.getElementById('kb-title').textContent = session.title || 'RAG 问答';
+            }
+
+            const container = document.getElementById('messages');
+            container.innerHTML = '';
+
+            if (messages.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-chat">
+                        <p>向知识库提问</p>
+                        <p class="hint">系统会从知识库中检索相关内容并生成回答</p>
+                    </div>`;
+                return;
+            }
+
+            messages.forEach(msg => {
+                appendMessage(msg.role, msg.content, msg.citations, null, msg.id);
+            });
+            scrollToBottom();
+
+            // 搜索跳转：定位并高亮目标消息
+            if (pendingJumpMessageId) {
+                const targetId = pendingJumpMessageId;
+                const targetKw = pendingJumpKeyword;
+                pendingJumpMessageId = null;
+                pendingJumpKeyword = null;
+                // 等待 DOM 渲染完成
+                setTimeout(() => jumpToMessageInDom(targetId, targetKw), 50);
+            }
+        }
+
+        // ── 历史搜索 ──────────────────────────────────
+
+        let pendingJumpMessageId = null;
+        let pendingJumpKeyword = null;
+
+        async function searchHistory() {
+            const input = document.getElementById('history-search-input');
+            const keyword = input.value.trim();
+            if (!keyword) return;
+            if (!KB_ID) return;
+
+            const sort = 'match';
+            let resp;
+            try {
+                resp = await fetch(
+                    `/api/qa/sessions/${KB_ID}/search?keyword=${encodeURIComponent(keyword)}&sort=${sort}`
+                );
+            } catch (err) {
+                alert('搜索请求失败: ' + err.message);
+                return;
+            }
+
+            if (!resp.ok) {
+                let msg = '搜索失败';
+                try {
+                    const data = await resp.json();
+                    msg = data.detail?.message || data.detail || msg;
+                } catch (e) {}
+                alert(msg);
+                return;
+            }
+
+            const result = await resp.json();
+            renderSearchResults(result.data, keyword);
+        }
+
+        function renderSearchResults(data, keyword) {
+            const list = document.getElementById('session-list');
+            const metaEl = document.getElementById('search-meta');
+            const metaText = document.getElementById('search-meta-text');
+            list.innerHTML = '';
+
+            if (!data || data.items.length === 0) {
+                metaEl.style.display = 'flex';
+                metaText.textContent = '无匹配结果';
+                list.innerHTML = '<div class="search-empty">没有找到包含 "' + escHTML(keyword) + '" 的历史问答</div>';
+                return;
+            }
+
+            metaEl.style.display = 'flex';
+            metaText.textContent = `命中 ${data.total_sessions} 个会话 / ${data.total_matches} 条消息`;
+
+            data.items.forEach(session => {
+                const item = document.createElement('div');
+                item.className = 'search-result-item';
+
+                const title = document.createElement('div');
+                title.className = 'search-result-title';
+                title.textContent = session.title || '新对话';
+
+                const meta = document.createElement('div');
+                meta.className = 'search-result-meta';
+                meta.textContent = `匹配 ${session.match_count} 条 · ${session.session_updated_at || ''}`;
+
+                item.appendChild(title);
+                item.appendChild(meta);
+
+                session.messages.forEach(msg => {
+                    const hit = document.createElement('div');
+                    hit.className = 'search-hit';
+                    const roleLabel = msg.role === 'user' ? '问' : '答';
+                    hit.innerHTML =
+                        '<span class="search-hit-role">[' + roleLabel + ']</span>' +
+                        highlightSnippet(msg.snippet, keyword);
+                    hit.onclick = (e) => {
+                        e.stopPropagation();
+                        jumpToMessage(session.session_id, msg.message_id, keyword);
+                    };
+                    item.appendChild(hit);
+                });
+
+                // 点击标题也跳转到该会话首条匹配消息
+                item.onclick = () => {
+                    if (session.messages.length > 0) {
+                        jumpToMessage(session.session_id, session.messages[0].message_id, keyword);
+                    } else {
+                        loadMessages(session.session_id);
+                    }
+                };
+
+                list.appendChild(item);
+            });
+        }
+
+        function highlightSnippet(snippet, keyword) {
+            if (!snippet) return '';
+            const safe = escHTML(snippet);
+            if (!keyword) return safe;
+            // 转义正则特殊字符
+            const kw = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            try {
+                const re = new RegExp('(' + kw + ')', 'gi');
+                return safe.replace(re, '<mark>$1</mark>');
+            } catch (e) {
+                return safe;
+            }
+        }
+
+        async function jumpToMessage(sessionId, messageId, keyword) {
+            pendingJumpMessageId = messageId;
+            pendingJumpKeyword = keyword;
+            await loadMessages(sessionId);
+        }
+
+        function clearSearch() {
+            document.getElementById('history-search-input').value = '';
+            document.getElementById('search-meta').style.display = 'none';
+            loadSessions();
+        }
+
+        function jumpToMessageInDom(messageId, keyword) {
+            const messagesContainer = document.getElementById('messages');
+            const target = messagesContainer.querySelector(
+                `.message[data-message-id="${cssEscape(messageId)}"]`
+            );
+            if (!target) return;
+
+            // 滚动到目标消息
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+            // 高亮关键词（在消息内容中）
+            if (keyword) {
+                const contentEl = target.querySelector('.message-content');
+                if (contentEl) {
+                    const text = contentEl.textContent || '';
+                    const kw = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                    try {
+                        const re = new RegExp('(' + kw + ')', 'gi');
+                        contentEl.innerHTML = escHTML(text).replace(re, '<mark>$1</mark>');
+                    } catch (e) {}
+                }
+            }
+
+            // 闪烁高亮目标消息
+            target.classList.add('flash');
+            setTimeout(() => target.classList.remove('flash'), 2000);
+        }
+
+        function cssEscape(str) {
+            if (window.CSS && CSS.escape) return CSS.escape(str);
+            return String(str).replace(/[^a-zA-Z0-9_-]/g, (c) => '\\' + c);
+        }
+
+        // ── 发送消息 ──────────────────────────────────
+
+        async function sendMessage() {
+            const input = document.getElementById('query-input');
+            const question = input.value.trim();
+            if (!question) return;
+
+            const btn = document.getElementById('send-btn');
+            btn.disabled = true;
+            input.value = '';
+
+            appendMessage('user', question);
+            scrollToBottom();
+
+            const mode = document.getElementById('stream-mode').value;
+            if (mode === 'sse') {
+                await handleSSE(question);
+            } else if (mode === 'http') {
+                await handleHTTPStream(question);
+            } else if (mode === 'ws') {
+                alert('WebSocket 流式暂未实现，请选择其他模式');
+                await handleSync(question);
+            } else {
+                await handleSync(question);
+            }
+
+            btn.disabled = false;
+            input.focus();
+        }
+
+        async function handleSync(question) {
+            const loadingDiv = document.createElement('div');
+            loadingDiv.className = 'message message-assistant';
+            loadingDiv.id = 'loading-msg';
+            loadingDiv.innerHTML = `
+                <div class="message-role">助手</div>
+                <div class="message-content"><span class="loading-dots"><span></span><span></span><span></span></span></div>
+            `;
+            document.getElementById('messages').appendChild(loadingDiv);
+            scrollToBottom();
+
+            try {
+                const resp = await fetch('/api/qa/query', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        question: question,
+                        kb_id: KB_ID,
+                        session_id: currentSessionId,
+                    }),
+                });
+
+                const result = await resp.json();
+                const data = result.data;
+
+                const loadEl = document.getElementById('loading-msg');
+                if (loadEl) loadEl.remove();
+
+                appendMessage('assistant', data.answer, data.citations, data.answer_id);
+                currentSessionId = data.session_id;
+                loadSessions();
+                scrollToBottom();
+            } catch (err) {
+                const loadEl = document.getElementById('loading-msg');
+                if (loadEl) loadEl.remove();
+                appendMessage('assistant', `请求失败: ${err.message}`);
+                scrollToBottom();
+            }
+        }
+
+        async function handleSSE(question) {
+            const bubble = document.createElement('div');
+            bubble.className = 'message message-assistant';
+            bubble.innerHTML = `
+                <div class="message-role">助手</div>
+                <div class="message-content" id="stream-content-${Date.now()}"></div>
+            `;
+            document.getElementById('messages').appendChild(bubble);
+            const contentEl = bubble.querySelector('.message-content');
+            contentEl.innerHTML = '<span class="stream-cursor"></span>';
+            scrollToBottom();
+
+            let citationsData = [];
+            let fullAnswer = '';
+            let answerId = null;
+            let sessionId = null;
+
+            try {
+                const resp = await fetch('/api/qa/query/stream', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        question: question,
+                        kb_id: KB_ID,
+                        session_id: currentSessionId,
+                    }),
+                });
+
+                const reader = resp.body.getReader();
+                const decoder = new TextDecoder('utf-8');
+                let buffer = '';
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    buffer += decoder.decode(value, { stream: true });
+                    buffer = buffer.replace(/\r\n/g, '\n');
+
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop() || '';
+
+                    for (const line of lines) {
+                        if (!line.trim()) continue;
+                        if (line.startsWith(':')) continue;
+
+                        if (line.startsWith('data: ')) {
+                            const jsonStr = line.substring(6);
+                            try {
+                                const event = JSON.parse(jsonStr);
+
+                                if (event.type === 'citations') {
+                                    citationsData = event.data || [];
+                                } else if (event.type === 'token') {
+                                    fullAnswer += event.data;
+                                    contentEl.innerHTML = escHTML(fullAnswer) + '<span class="stream-cursor"></span>';
+                                    scrollToBottom();
+                                } else if (event.type === 'done') {
+                                    sessionId = event.data.session_id;
+                                    answerId = event.data.answer_id;
+                                } else if (event.type === 'error') {
+                                    contentEl.innerHTML = escHTML(`错误: ${event.data}`);
+                                    return;
+                                }
+                            } catch (e) {
+                                console.warn('解析 SSE 数据失败:', e);
+                            }
+                        }
+                    }
+                }
+
+                contentEl.innerHTML = escHTML(fullAnswer);
+                currentSessionId = sessionId || currentSessionId;
+
+                if (citationsData && citationsData.length > 0) {
+                    const btn = document.createElement('button');
+                    btn.className = 'btn-view-citations';
+                    btn.textContent = `查看引用 (${citationsData.length})`;
+                    btn.onclick = () => showCitationModal(citationsData);
+                    bubble.appendChild(btn);
+                }
+
+                loadSessions();
+                scrollToBottom();
+            } catch (err) {
+                contentEl.innerHTML = escHTML(`请求失败: ${err.message}`);
+                scrollToBottom();
+            }
+        }
+
+        async function handleHTTPStream(question) {
+            const bubble = document.createElement('div');
+            bubble.className = 'message message-assistant';
+            bubble.innerHTML = `
+                <div class="message-role">助手</div>
+                <div class="message-content" id="http-stream-content-${Date.now()}"></div>
+            `;
+            document.getElementById('messages').appendChild(bubble);
+            const contentEl = bubble.querySelector('.message-content');
+            contentEl.innerHTML = '<span class="stream-cursor"></span>';
+            scrollToBottom();
+
+            let citationsData = [];
+            let fullAnswer = '';
+            let answerId = null;
+            let sessionId = null;
+
+            try {
+                const resp = await fetch('/api/qa/query/stream', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        question: question,
+                        kb_id: KB_ID,
+                        session_id: currentSessionId,
+                    }),
+                });
+
+                const reader = resp.body.getReader();
+                const decoder = new TextDecoder('utf-8');
+                let buffer = '';
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    buffer += decoder.decode(value, { stream: true });
+                    buffer = buffer.replace(/\r\n/g, '\n');
+
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop() || '';
+
+                    for (const line of lines) {
+                        if (!line.trim()) continue;
+                        if (line.startsWith(':')) continue;
+
+                        if (line.startsWith('data: ')) {
+                            const jsonStr = line.substring(6);
+                            try {
+                                const event = JSON.parse(jsonStr);
+
+                                if (event.type === 'citations') {
+                                    citationsData = event.data || [];
+                                } else if (event.type === 'token') {
+                                    fullAnswer += event.data;
+                                    contentEl.innerHTML = escHTML(fullAnswer) + '<span class="stream-cursor"></span>';
+                                    scrollToBottom();
+                                } else if (event.type === 'done') {
+                                    sessionId = event.data.session_id;
+                                    answerId = event.data.answer_id;
+                                } else if (event.type === 'error') {
+                                    contentEl.innerHTML = escHTML(`错误: ${event.data}`);
+                                    return;
+                                }
+                            } catch (e) {
+                                console.warn('解析 HTTP 流式数据失败:', e);
+                            }
+                        }
+                    }
+                }
+
+                contentEl.innerHTML = escHTML(fullAnswer);
+                currentSessionId = sessionId || currentSessionId;
+
+                if (citationsData && citationsData.length > 0) {
+                    const btn = document.createElement('button');
+                    btn.className = 'btn-view-citations';
+                    btn.textContent = `查看引用 (${citationsData.length})`;
+                    btn.onclick = () => showCitationModal(citationsData);
+                    bubble.appendChild(btn);
+                }
+
+                loadSessions();
+                scrollToBottom();
+            } catch (err) {
+                contentEl.innerHTML = escHTML(`请求失败: ${err.message}`);
+                scrollToBottom();
+            }
+        }
+
+        // ── 渲染消息 ──────────────────────────────────
+
+        function appendMessage(role, content, citations, answerId, messageId) {
+            const container = document.getElementById('messages');
+            const emptyEl = document.getElementById('empty-chat');
+            if (emptyEl) emptyEl.remove();
+
+            const div = document.createElement('div');
+            div.className = `message message-${role}`;
+            if (messageId) div.dataset.messageId = messageId;
+            div.innerHTML = `
+                <div class="message-role">${role === 'user' ? '你' : '助手'}</div>
+                <div class="message-content">${escHTML(content)}</div>
+            `;
+            container.appendChild(div);
+
+            // 渲染引用卡片
+            if (citations && citations.length > 0) {
+                citations.forEach((c, idx) => {
+                    const card = document.createElement('div');
+                    card.className = 'citation-card';
+                    card.innerHTML = `
+                        <div class="citation-header">引用 ${idx + 1}: ${escHTML(c.source || '')} #${c.chunk_index}</div>
+                        <div class="citation-content">${escHTML(c.content)}</div>
+                        <div class="citation-score">相似度: ${c.fused_score || '-'}</div>
+                    `;
+                    container.appendChild(card);
+                });
+            }
+
+            // 渲染反馈按钮
+            if (role === 'assistant' && answerId) {
+                const row = document.createElement('div');
+                row.className = 'feedback-row';
+                row.innerHTML = `
+                    <button class="btn-feedback" onclick="submitFeedback('${answerId}', 1)">有用</button>
+                    <button class="btn-feedback" onclick="submitFeedback('${answerId}', 3)">一般</button>
+                    <button class="btn-feedback" onclick="submitFeedback('${answerId}', 5)">很有用</button>
+                `;
+                container.appendChild(row);
+            }
+        }
+
+        // ── 反馈 ──────────────────────────────────
+
+        async function submitFeedback(answerId, score) {
+            try {
+                await fetch('/api/qa/feedback', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ answer_id: answerId, score: score }),
+                });
+                const feedbackRows = document.querySelectorAll('.feedback-row');
+                feedbackRows.forEach(row => {
+                    if (row.innerHTML.includes(answerId)) {
+                        row.innerHTML = '<span style="font-size:12px;color:#52c41a;">感谢反馈！</span>';
+                    }
+                });
+            } catch (err) {
+                alert('反馈提交失败');
+            }
+        }
+
+        // ── 引用弹框 ──────────────────────────────────
+
+        function showCitationModal(citations) {
+            const overlay = document.getElementById('citation-modal-overlay');
+            const countEl = document.getElementById('citation-count');
+            const listEl = document.getElementById('citation-list');
+
+            countEl.textContent = citations.length;
+            listEl.innerHTML = '';
+
+            citations.forEach((c, idx) => {
+                const item = document.createElement('div');
+                item.className = 'citation-item';
+                item.innerHTML = `
+                    <div class="citation-item-header">
+                        <span class="citation-item-source">引用 ${idx + 1}: ${escHTML(c.source || '')} #${c.chunk_index}</span>
+                        <span class="citation-item-score">相似度: ${c.fused_score || '-'}</span>
+                    </div>
+                    <div class="citation-item-content">${escHTML(c.content)}</div>
+                `;
+                listEl.appendChild(item);
+            });
+
+            overlay.classList.add('active');
+        }
+
+        function closeCitationModal(e) {
+            const overlay = document.getElementById('citation-modal-overlay');
+            if (e && e.target !== overlay) return;
+            overlay.classList.remove('active');
+        }
+
+        // ── 工具函数 ──────────────────────────────────
+
+        function scrollToBottom() {
+            const container = document.getElementById('messages');
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function escHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>

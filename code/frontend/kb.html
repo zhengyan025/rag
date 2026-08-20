@@ -1,0 +1,2190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>知识库管理</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, "Microsoft YaHei", sans-serif; background: #f5f5f5; color: #333; }
+        .container { max-width: 960px; margin: 0 auto; padding: 24px; }
+        h1 { font-size: 24px; margin-bottom: 20px; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; }
+        .btn-primary { background: #1677ff; color: #fff; }
+        .btn-primary:hover { background: #0958d9; }
+        .btn-danger { background: #ff4d4f; color: #fff; }
+        .btn-danger:hover { background: #cf1322; }
+        .btn-sm { padding: 4px 10px; font-size: 12px; }
+        .btn-back { background: #f0f0f0; color: #333; margin-bottom: 16px; }
+        .btn-qa { background: #722ed1; color: #fff; }
+        .btn-qa:hover { background: #531dab; }
+        .btn-back:hover { background: #e0e0e0; }
+
+        /* 知识库列表 */
+        .kb-list { list-style: none; }
+        .kb-item {
+            background: #fff; border-radius: 8px; padding: 16px; margin-bottom: 8px;
+            display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.08); cursor: pointer;
+        }
+        .kb-item:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
+        .kb-name { font-size: 16px; font-weight: 600; }
+        .kb-desc { font-size: 13px; color: #999; margin-top: 4px; }
+        .kb-meta { font-size: 12px; color: #bbb; margin-top: 4px; }
+
+        /* 文档列表 */
+        .doc-list { list-style: none; }
+        .doc-item {
+            background: #fff; border-radius: 8px; padding: 12px 16px; margin-bottom: 6px;
+            display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+        }
+        .doc-name { font-size: 14px; }
+        .doc-meta { font-size: 12px; color: #bbb; margin-top: 2px; }
+        .doc-actions { display: flex; gap: 6px; }
+        .btn-preview { background: #52c41a; color: #fff; }
+        .btn-preview:hover { background: #389e0d; }
+
+        /* 空状态 */
+        .empty { text-align: center; padding: 60px 0; color: #bbb; }
+        .empty p { font-size: 16px; }
+
+        /* 弹窗 */
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.3); z-index: 100; }
+        .modal-overlay.active { display: flex; justify-content: center; align-items: center; }
+        .modal { background: #fff; border-radius: 12px; padding: 24px; width: 480px; max-height: 80vh; overflow-y: auto; }
+        .modal h2 { font-size: 18px; margin-bottom: 16px; }
+        .form-group { margin-bottom: 12px; }
+        .form-group label { display: block; font-size: 13px; color: #666; margin-bottom: 4px; }
+        .form-group input, .form-group textarea, .form-group select {
+            width: 100%; padding: 8px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 14px;
+        }
+        .form-group textarea { height: 60px; resize: vertical; }
+        .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+        .btn-cancel { background: #f0f0f0; color: #333; }
+        .error { color: #ff4d4f; font-size: 13px; margin-top: 8px; display: none; }
+
+        /* 分块预览弹窗 */
+        .preview-modal { width: 700px; max-height: 85vh; }
+        .preview-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .preview-params { font-size: 13px; color: #666; }
+        .chunk-list { max-height: 55vh; overflow-y: auto; }
+        .chunk-item {
+            background: #fafafa; border: 1px solid #e8e8e8; border-radius: 6px;
+            padding: 12px; margin-bottom: 8px;
+        }
+        .chunk-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+        .chunk-index { font-size: 12px; font-weight: 600; color: #1677ff; }
+        .chunk-chars { font-size: 12px; color: #bbb; }
+        .chunk-content { font-size: 13px; color: #555; line-height: 1.6; white-space: pre-wrap; word-break: break-all; }
+        .preview-summary { font-size: 13px; color: #666; margin-bottom: 12px; padding: 8px; background: #e6f4ff; border-radius: 6px; }
+
+        /* 知识库详情标题栏 */
+        .detail-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .detail-title { font-size: 20px; }
+        .detail-info { font-size: 13px; color: #999; margin-bottom: 12px; }
+
+        /* 召回测试面板 */
+        .tab-bar { display: flex; gap: 0; margin-bottom: 16px; border-bottom: 2px solid #e8e8e8; }
+        .tab-item {
+            padding: 8px 20px; cursor: pointer; font-size: 14px; color: #666;
+            border-bottom: 2px solid transparent; margin-bottom: -2px; transition: all 0.2s;
+        }
+        .tab-item.active { color: #1677ff; border-bottom-color: #1677ff; font-weight: 600; }
+        .tab-item:hover { color: #1677ff; }
+
+        .recall-panel { background: #fff; border-radius: 8px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+        .recall-input-row { display: flex; gap: 8px; margin-bottom: 16px; }
+        .recall-input {
+            flex: 1; padding: 10px 14px; border: 1px solid #d9d9d9; border-radius: 6px;
+            font-size: 14px; outline: none; transition: border-color 0.2s;
+        }
+        .recall-input:focus { border-color: #1677ff; }
+        .recall-params { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; align-items: flex-end; }
+        .param-group { display: flex; flex-direction: column; gap: 4px; }
+        .param-group label { font-size: 12px; color: #999; }
+        .param-group select, .param-group input {
+            padding: 6px 10px; border: 1px solid #d9d9d9; border-radius: 4px; font-size: 13px;
+        }
+        .param-check { display: flex; align-items: center; gap: 4px; font-size: 13px; cursor: pointer; }
+        .param-check input { cursor: pointer; }
+
+        .recall-loading { text-align: center; padding: 40px; color: #bbb; font-size: 14px; }
+        .recall-summary {
+            font-size: 13px; color: #666; margin-bottom: 12px; padding: 8px 12px;
+            background: #f6ffed; border-radius: 6px; border: 1px solid #b7eb8f;
+        }
+        .recall-result-list { max-height: 60vh; overflow-y: auto; }
+        .recall-item {
+            background: #fafafa; border: 1px solid #e8e8e8; border-radius: 6px;
+            padding: 14px; margin-bottom: 8px;
+        }
+        .recall-item-header {
+            display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;
+        }
+        .recall-rank { font-size: 13px; font-weight: 600; color: #1677ff; }
+        .recall-scores { display: flex; gap: 12px; font-size: 12px; color: #999; }
+        .recall-score-tag {
+            padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600;
+        }
+        .score-fused { background: #e6f4ff; color: #1677ff; }
+        .score-rerank { background: #f6ffed; color: #52c41a; }
+        .hit-source-tag {
+            display: inline-block; padding: 1px 6px; border-radius: 3px;
+            font-size: 10px; font-weight: 600; margin-left: 6px; vertical-align: middle;
+        }
+        .hit-source-index { background: #fff7e6; color: #fa8c16; }
+        .recall-source { font-size: 12px; color: #bbb; margin-bottom: 6px; }
+        .recall-content { font-size: 13px; color: #555; line-height: 1.6; white-space: pre-wrap; word-break: break-all; }
+        .recall-content mark { background: #fff08c; color: #d4380d; padding: 0 2px; border-radius: 2px; font-weight: 600; }
+
+        .btn-recall { background: #1677ff; color: #fff; padding: 10px 24px; font-size: 14px; }
+        .btn-recall:hover { background: #0958d9; }
+        .btn-recall:disabled { background: #d9d9d9; cursor: not-allowed; }
+
+        /* 索引问题面板（双栏布局） */
+        .index-layout { display: grid; grid-template-columns: 380px 1fr; gap: 16px; margin-bottom: 16px; }
+        .index-left, .index-right { background: #fff; border-radius: 8px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+        .idx-create-row { display: flex; gap: 8px; margin-bottom: 12px; }
+        .btn-build { background: #fa8c16; color: #fff; }
+        .btn-build:hover { background: #d46b08; }
+        .idx-list { list-style: none; max-height: 50vh; overflow-y: auto; }
+        .idx-item {
+            background: #fafafa; border: 1px solid #e8e8e8; border-radius: 6px;
+            padding: 12px; margin-bottom: 6px; cursor: pointer; transition: all 0.15s;
+        }
+        .idx-item:hover { border-color: #bae0ff; background: #f0f5ff; }
+        .idx-item.active { border-color: #1677ff; background: #e6f4ff; }
+        .idx-question { font-size: 14px; color: #333; line-height: 1.5; word-break: break-word; margin-bottom: 6px; }
+        .idx-item.active .idx-question { color: #003eb3; }
+        .idx-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+        .idx-tags { display: flex; gap: 6px; align-items: center; }
+        .idx-source-tag {
+            display: inline-block; padding: 1px 8px; border-radius: 10px;
+            font-size: 11px; font-weight: 600;
+        }
+        .idx-source-ai { background: #fff7e6; color: #d46b08; }
+        .idx-source-manual { background: #e6f4ff; color: #1677ff; }
+        .idx-link-count {
+            display: inline-block; background: #f0f0f0; color: #666; font-size: 11px;
+            padding: 1px 8px; border-radius: 10px; font-weight: 600;
+        }
+        .idx-actions { display: flex; gap: 4px; }
+        .idx-actions button { width: 26px; height: 26px; padding: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+        .idx-meta { font-size: 11px; color: #bbb; }
+        .idx-question-text { font-size: 13px; color: #333; line-height: 1.5; word-break: break-word; }
+        .idx-edit-area {
+            display: grid; gap: 8px; margin-top: 8px;
+        }
+        .idx-edit-area textarea {
+            width: 100%; height: 64px; padding: 8px 10px; border: 1px solid #d9d9d9;
+            border-radius: 6px; font-size: 13px; line-height: 1.5; resize: vertical;
+        }
+        .idx-edit-area textarea:focus { border-color: #1677ff; outline: none; }
+        .idx-edit-actions { display: flex; gap: 6px; }
+
+        /* 右侧候选面板 */
+        .candidate-header { font-size: 14px; font-weight: 600; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
+        .candidate-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+        .candidate-filters select, .candidate-filters input {
+            padding: 5px 8px; border: 1px solid #d9d9d9; border-radius: 4px; font-size: 12px;
+        }
+        .candidate-list { max-height: 55vh; overflow-y: auto; }
+        .candidate-item {
+            background: #fafafa; border: 1px solid #e8e8e8; border-radius: 6px;
+            padding: 10px 12px; margin-bottom: 6px; display: flex; gap: 10px; align-items: flex-start;
+        }
+        .candidate-item.linked { background: #f0f5ff; border-color: #91caff; }
+        .candidate-check { margin-top: 2px; cursor: pointer; }
+        .candidate-info { flex: 1; min-width: 0; }
+        .candidate-source { font-size: 11px; color: #1677ff; font-weight: 600; margin-bottom: 2px; }
+        .candidate-content { font-size: 12px; color: #555; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+        .linked-badge {
+            display: inline-block; padding: 1px 6px; border-radius: 3px;
+            font-size: 10px; font-weight: 600; background: #e6f4ff; color: #1677ff; margin-left: 6px;
+        }
+
+        /* 索引检索测试 */
+        .idx-retrieve-section { margin-top: 16px; padding-top: 16px; border-top: 1px solid #e8e8e8; }
+        .idx-retrieve-row { display: flex; gap: 8px; }
+        .idx-retrieve-input {
+            flex: 1; padding: 10px 14px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 14px; outline: none;
+        }
+        .idx-retrieve-input:focus { border-color: #1677ff; }
+        .idx-result {
+            background: #f6ffed; border: 1px solid #b7eb8f; border-radius: 6px;
+            padding: 10px 14px; margin-top: 12px; font-size: 13px; color: #555;
+        }
+
+        /* 自动生成提示词弹窗 */
+        .build-modal { width: 560px; }
+        .build-modal textarea {
+            width: 100%; height: 200px; padding: 12px; border: 1px solid #d9d9d9;
+            border-radius: 6px; font-size: 13px; font-family: monospace; line-height: 1.6; resize: vertical;
+        }
+        .build-modal textarea:focus { border-color: #1677ff; outline: none; }
+        .build-hint { font-size: 12px; color: #999; margin-top: 6px; }
+
+        /* 文档状态标签 */
+        .doc-status { display: inline-block; font-size: 11px; font-weight: 600;
+            padding: 1px 8px; border-radius: 3px; vertical-align: middle; }
+        .doc-status.uploaded { background: #f0f0f0; color: #999; }
+        .doc-status.parsing { background: #fff7e6; color: #fa8c16; }
+        .doc-status.indexing { background: #e6f4ff; color: #1677ff; }
+        .doc-status.completed { background: #f6ffed; color: #52c41a; }
+        .doc-status.failed { background: #fff2f0; color: #ff4d4f; }
+
+        /* 任务队列面板样式 */
+        .task-list { list-style: none; }
+        .task-item { background: #fff; border: 1px solid #e8e8e8; border-radius: 8px;
+            padding: 14px 16px; margin-bottom: 8px; }
+        .task-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .task-filename { font-size: 14px; font-weight: 600; }
+        .task-status { font-size: 12px; padding: 2px 8px; border-radius: 4px; font-weight: 600; }
+        .task-status.uploaded { background: #e6f4ff; color: #1677ff; }
+        .task-status.parsing { background: #fff7e6; color: #fa8c16; }
+        .task-status.indexing { background: #f6ffed; color: #52c41a; }
+        .task-status.completed { background: #f6ffed; color: #389e0d; }
+        .task-status.failed { background: #fff2f0; color: #ff4d4f; }
+        .task-progress-bar { width: 100%; height: 6px; background: #f0f0f0;
+            border-radius: 3px; overflow: hidden; margin-bottom: 6px; }
+        .task-progress-fill { height: 100%; border-radius: 3px; transition: width 0.3s; }
+        .task-progress-fill.uploaded { background: #1677ff; }
+        .task-progress-fill.parsing { background: #fa8c16; }
+        .task-progress-fill.indexing { background: #52c41a; }
+        .task-progress-fill.completed { background: #389e0d; }
+        .task-progress-fill.failed { background: #ff4d4f; }
+        .task-step { font-size: 13px; color: #666; margin-bottom: 4px; }
+        .task-error { font-size: 12px; color: #ff4d4f; margin-top: 4px; }
+        .task-meta { font-size: 12px; color: #bbb; }
+        .task-actions { display: flex; gap: 6px; margin-top: 6px; }
+
+        /* 批量上传：拖拽区 + 文件列表 */
+        .batch-upload-modal { width: 640px; }
+        .drop-zone {
+            border: 2px dashed #d9d9d9; border-radius: 8px; padding: 28px 16px;
+            text-align: center; cursor: pointer; transition: all 0.2s;
+            background: #fafafa; margin-bottom: 12px;
+        }
+        .drop-zone:hover, .drop-zone.dragover {
+            border-color: #1677ff; background: #e6f4ff;
+        }
+        .drop-zone-icon { font-size: 28px; color: #bbb; margin-bottom: 8px; }
+        .drop-zone-text { font-size: 14px; color: #666; margin-bottom: 4px; }
+        .drop-zone-hint { font-size: 12px; color: #bbb; }
+        .drop-zone input[type=file] { display: none; }
+
+        .batch-file-list { max-height: 280px; overflow-y: auto; margin-bottom: 12px; }
+        .batch-file-item {
+            display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+            border: 1px solid #e8e8e8; border-radius: 6px; margin-bottom: 6px;
+            background: #fff;
+        }
+        .batch-file-icon { font-size: 18px; color: #999; flex-shrink: 0; }
+        .batch-file-info { flex: 1; min-width: 0; }
+        .batch-file-name {
+            font-size: 13px; color: #333; font-weight: 500;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .batch-file-meta { font-size: 11px; color: #bbb; margin-top: 2px; }
+        .batch-file-status {
+            font-size: 12px; padding: 2px 8px; border-radius: 4px; font-weight: 600;
+            flex-shrink: 0; white-space: nowrap;
+        }
+        .batch-file-status.pending { background: #f0f0f0; color: #999; }
+        .batch-file-status.uploading { background: #e6f4ff; color: #1677ff; }
+        .batch-file-status.processing { background: #fff7e6; color: #fa8c16; }
+        .batch-file-status.completed { background: #f6ffed; color: #389e0d; }
+        .batch-file-status.failed { background: #fff2f0; color: #ff4d4f; }
+        .batch-file-error { font-size: 11px; color: #ff4d4f; margin-top: 2px; }
+        .batch-file-remove {
+            border: none; background: transparent; color: #ccc; cursor: pointer;
+            font-size: 16px; padding: 0 4px; flex-shrink: 0;
+        }
+        .batch-file-remove:hover { color: #ff4d4f; }
+        .batch-summary {
+            font-size: 13px; color: #666; margin-bottom: 10px; padding: 8px 12px;
+            background: #fafafa; border-radius: 6px;
+        }
+        .batch-summary strong { color: #1677ff; }
+
+        /* 全局 loading 遮罩 */
+        .global-loading {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.25); z-index: 200;
+            justify-content: center; align-items: center; flex-direction: column; gap: 12px;
+        }
+        .global-loading.active { display: flex; }
+        .loading-spinner {
+            width: 36px; height: 36px; border: 3px solid rgba(22,119,255,0.2);
+            border-top-color: #1677ff; border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* 认证相关 */
+        .auth-bar {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 10px 0; margin-bottom: 12px; font-size: 14px;
+        }
+        .auth-bar .user-info { color: #666; }
+        .auth-bar .user-info strong { color: #333; }
+        .btn-logout { background: #f0f0f0; color: #999; font-size: 13px; padding: 4px 12px; }
+        .btn-logout:hover { background: #e0e0e0; color: #666; }
+
+        .auth-overlay {
+            position: fixed; inset: 0; background: #f5f5f5; z-index: 999;
+            display: flex; justify-content: center; align-items: center;
+        }
+        .auth-card {
+            background: #fff; border-radius: 12px; padding: 32px;
+            width: 380px; box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+        .auth-card h2 { font-size: 20px; margin-bottom: 20px; text-align: center; }
+        .auth-card .form-group { margin-bottom: 14px; }
+        .auth-card .form-group input { width: 100%; }
+        .auth-card .auth-error { color: #ff4d4f; font-size: 13px; margin-bottom: 10px; text-align: center; display: none; }
+        .auth-card .auth-switch { text-align: center; margin-top: 16px; font-size: 13px; color: #999; }
+        .auth-card .auth-switch a { color: #1677ff; cursor: pointer; text-decoration: underline; }
+        .auth-card .btn-submit { width: 100%; padding: 10px; font-size: 15px; margin-top: 8px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 登录/注册遮罩层 -->
+        <div class="auth-overlay" id="auth-overlay" style="display:none;">
+            <div class="auth-card">
+                <h2 id="auth-title">登录</h2>
+                <div class="auth-error" id="auth-error"></div>
+                <div class="form-group">
+                    <label>用户名</label>
+                    <input type="text" id="auth-username" placeholder="请输入用户名">
+                </div>
+                <div class="form-group">
+                    <label>密码</label>
+                    <input type="password" id="auth-password" placeholder="请输入密码">
+                </div>
+                <div class="form-group" id="auth-display-group" style="display:none;">
+                    <label>显示名称（可选）</label>
+                    <input type="text" id="auth-display" placeholder="不填则使用用户名">
+                </div>
+                <button class="btn btn-primary btn-submit" onclick="submitAuth()">登录</button>
+                <div class="auth-switch" id="auth-switch">
+                    还没有账号？<a onclick="toggleAuthMode()">立即注册</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- 主应用区域（登录后才显示） -->
+        <div id="main-app" style="display:none;">
+        <!-- 知识库列表视图 -->
+        <div id="kb-view">
+            <div class="auth-bar">
+                <h1>知识库管理</h1>
+                <div class="user-info">
+                    当前用户: <strong id="current-username"></strong>
+                    <span id="current-role" style="font-size:12px; color:#999; margin-left:8px;"></span>
+                    <button class="btn btn-logout" onclick="logout()">退出登录</button>
+                </div>
+            </div>
+            <div class="header">
+                <span id="kb-count">共 0 个知识库</span>
+                <div style="display:flex; gap:8px; align-items:center;">
+                    <input type="text" id="kb-search" placeholder="搜索知识库名称..."
+                           style="padding:6px 12px; border:1px solid #d9d9d9; border-radius:6px; font-size:14px; width:200px; outline:none;"
+                           oninput="debounceSearchKBs()" onkeydown="if(event.key==='Enter')searchKBs()">
+                    <button class="btn btn-primary" onclick="openModal()">+ 创建知识库</button>
+                </div>
+            </div>
+            <ul class="kb-list" id="kb-list"></ul>
+            <div class="empty" id="empty-state">
+                <p>暂无知识库</p>
+                <p style="font-size:13px; margin-top:8px;">点击上方按钮创建第一个知识库</p>
+            </div>
+            <div id="kb-pagination" style="display:none; justify-content:center; gap:6px; margin-top:16px;"></div>
+        </div>
+
+        <!-- 知识库详情视图（文档管理 + 召回测试） -->
+        <div id="doc-view" style="display:none;">
+            <button class="btn btn-back" onclick="backToKBList()">&#8592; 返回知识库列表</button>
+            <div class="detail-header">
+                <div class="detail-title" id="detail-kb-name"></div>
+                <button class="btn btn-primary" onclick="openUploadModal()">+ 上传文档</button>
+            </div>
+            <div class="detail-info" id="detail-kb-info"></div>
+
+            <!-- Tab 切换：文档管理 / 召回测试 -->
+            <div class="tab-bar">
+                <div class="tab-item active" onclick="switchTab('documents')">文档管理</div>
+                <div class="tab-item" onclick="switchTab('recall')">召回测试</div>
+                <div class="tab-item" onclick="switchTab('qa')">RAG 问答</div>
+                <div class="tab-item" onclick="switchTab('index')">索引问题</div>
+                <div class="tab-item" onclick="switchTab('tasks')">任务队列</div>
+            </div>
+
+            <!-- 文档管理面板 -->
+            <div id="tab-documents">
+                <ul class="doc-list" id="doc-list"></ul>
+                <div class="empty" id="doc-empty-state" style="display:none;">
+                    <p>暂无文档</p>
+                    <p style="font-size:13px; margin-top:8px;">点击上方按钮上传第一个文档</p>
+                </div>
+            </div>
+
+            <!-- 召回测试面板 -->
+            <div id="tab-recall" style="display:none;">
+                <div class="recall-panel">
+                    <div class="recall-input-row">
+                        <input type="text" class="recall-input" id="recall-query"
+                               placeholder="输入查询文本，测试检索效果..." onkeydown="if(event.key==='Enter')runRecall()">
+                        <button class="btn btn-recall" id="recall-btn" onclick="runRecall()">检索</button>
+                    </div>
+
+                    <div class="recall-params">
+                        <div class="param-group">
+                            <label>检索模式</label>
+                            <select id="recall-mode">
+                                <option value="hybrid">混合检索 (hybrid)</option>
+                                <option value="dense_only">仅稠密向量 (dense)</option>
+                                <option value="sparse_only">仅稀疏向量 (sparse)</option>
+                            </select>
+                        </div>
+                        <div class="param-group">
+                            <label>返回数量 (top_k)</label>
+                            <input type="number" id="recall-top-k" value="5" min="1" max="20" style="width:70px;">
+                        </div>
+                        <div class="param-group">
+                            <label>候选集 (candidate_k)</label>
+                            <input type="number" id="recall-candidate-k" value="20" min="1" max="50" style="width:70px;">
+                        </div>
+                        <div class="param-group">
+                            <label>最低分数</label>
+                            <input type="number" id="recall-min-score" value="0" min="0" max="1" step="0.05" style="width:70px;">
+                        </div>
+                        <div class="param-group">
+                            <label>Dense 权重</label>
+                            <input type="number" id="recall-dense-weight" value="0.5" min="0" max="1" step="0.1" style="width:70px;">
+                        </div>
+                        <div class="param-group">
+                            <label>Sparse 权重</label>
+                            <input type="number" id="recall-sparse-weight" value="0.5" min="0" max="1" step="0.1" style="width:70px;">
+                        </div>
+                        <label class="param-check">
+                            <input type="checkbox" id="recall-rerank" checked> 启用 Rerank
+                        </label>
+                        <label class="param-check">
+                            <input type="checkbox" id="recall-enable-index" checked> 启用索引问题
+                        </label>
+                        <label class="param-check">
+                            <input type="checkbox" id="recall-debug"> 调试信息
+                        </label>
+                    </div>
+
+                    <div id="recall-loading" style="display:none;" class="recall-loading">检索中...</div>
+                    <div id="recall-error" class="error"></div>
+                    <div id="recall-results" style="display:none;">
+                        <div class="recall-summary" id="recall-summary"></div>
+                        <div class="recall-result-list" id="recall-result-list"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RAG 问答面板 -->
+            <div id="tab-qa" style="display:none;">
+                <div style="text-align:center; padding:40px 0;">
+                    <p style="font-size:16px; color:#666; margin-bottom:16px;">打开 RAG 问答页面，向知识库提问</p>
+                    <button class="btn btn-qa" onclick="openQA()">进入 RAG 问答</button>
+                </div>
+            </div>
+
+            <!-- 索引问题面板 -->
+            <div id="tab-index" style="display:none;">
+                <div style="margin-bottom:16px;">
+                    <p style="font-size:13px; color:#666; margin-bottom:8px;">
+                        索引问题是一种精准检索策略：为知识库创建假设性问题，绑定到相关文档段落，当用户查询命中问题时直接返回绑定的内容。
+                    </p>
+                </div>
+
+                <!-- 双栏布局 -->
+                <div class="index-layout">
+                    <!-- 左面板：索引问题列表 -->
+                    <div class="index-left">
+                        <div style="display:flex; gap:8px; margin-bottom:12px;">
+                            <button class="btn btn-primary btn-sm" onclick="openCreateIndexDialog()">+ 新增索引</button>
+                            <button class="btn btn-build btn-sm" onclick="openBuildDialog()">自动生成</button>
+                        </div>
+                        <ul class="idx-list" id="idx-list"></ul>
+                        <div class="empty" id="idx-empty" style="display:none;">
+                            <p>暂无索引问题</p>
+                            <p style="font-size:13px; margin-top:8px;">手动创建或自动生成</p>
+                        </div>
+                    </div>
+
+                    <!-- 右面板：候选 chunk 列表 -->
+                    <div class="index-right">
+                        <div class="candidate-header">
+                            <span id="candidate-title">Chunk 候选列表</span>
+                            <span id="candidate-count" style="font-size:12px; color:#999;"></span>
+                        </div>
+                        <div class="candidate-filters">
+                            <select id="filter-link-status" onchange="loadCandidates()">
+                                <option value="all">全部状态</option>
+                                <option value="linked">已关联</option>
+                                <option value="unlinked">未关联</option>
+                            </select>
+                            <select id="filter-file-name" onchange="loadCandidates()">
+                                <option value="">全部文件</option>
+                            </select>
+                            <input type="text" id="filter-keyword" placeholder="关键词筛选..." oninput="debounceLoadCandidates()">
+                        </div>
+                        <div class="candidate-list" id="candidate-list"></div>
+                        <div class="empty" id="candidate-empty" style="display:none;">
+                            <p>请先在左侧选中一个索引问题</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 索引检索 -->
+                <div class="idx-retrieve-section">
+                    <h3 style="font-size:15px; margin-bottom:12px;">索引命中测试</h3>
+                    <div class="idx-retrieve-row">
+                        <input type="text" class="idx-retrieve-input" id="idx-retrieve-query"
+                               placeholder="输入问题关键词，测试索引匹配..."
+                               onkeydown="if(event.key==='Enter')runIndexRetrieve()">
+                        <button class="btn btn-primary" onclick="runIndexRetrieve()">检索索引</button>
+                    </div>
+                    <div id="idx-retrieve-result" class="idx-result" style="display:none;"></div>
+            </div>
+        </div>
+
+        <!-- 任务队列面板 -->
+        <div id="tab-tasks" style="display:none;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+                <h3 style="font-size:16px;">上传任务队列</h3>
+                <button class="btn btn-primary" onclick="loadTasks()">刷新</button>
+            </div>
+            <ul class="task-list" id="task-list"></ul>
+            <div class="empty" id="task-empty" style="display:none;">
+                <p>暂无任务</p>
+            </div>
+        </div>
+    </div>
+    </div>
+
+    <!-- 全局 loading 遮罩 -->
+    <div class="global-loading" id="global-loading">
+        <div class="loading-spinner"></div>
+        <span style="color:#fff;font-size:14px;font-weight:500;">处理中...</span>
+    </div>
+
+    <!-- 创建知识库弹窗 -->
+    <div class="modal-overlay" id="modal-overlay" onclick="closeModal(event)">
+        <div class="modal" onclick="event.stopPropagation()">
+            <h2>创建知识库</h2>
+            <div class="form-group">
+                <label>名称 *</label>
+                <input type="text" id="kb-name" placeholder="请输入知识库名称" maxlength="100">
+            </div>
+            <div class="form-group">
+                <label>描述</label>
+                <textarea id="kb-desc" placeholder="可选：简要描述知识库用途"></textarea>
+            </div>
+            <div class="form-group">
+                <label>分块大小</label>
+                <input type="number" id="kb-chunk-size" value="800" min="100" max="2000">
+            </div>
+            <div class="form-group">
+                <label>分块重叠</label>
+                <input type="number" id="kb-chunk-overlap" value="100" min="0" max="1000">
+            </div>
+            <div class="error" id="create-error"></div>
+            <div class="modal-actions">
+                <button class="btn btn-cancel" onclick="closeModal()">取消</button>
+                <button class="btn btn-primary" onclick="createKB()">创建</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 知识库详情弹窗 -->
+    <div class="modal-overlay" id="kb-detail-modal-overlay" onclick="closeKBDetailModal(event)">
+        <div class="modal" onclick="event.stopPropagation()">
+            <h2>知识库详情</h2>
+            <div id="kb-detail-content" style="font-size:14px; line-height:2;"></div>
+            <div class="modal-actions">
+                <button class="btn btn-cancel" onclick="closeKBDetailModal()">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 重命名知识库弹窗 -->
+    <div class="modal-overlay" id="kb-rename-modal-overlay" onclick="closeRenameModal(event)">
+        <div class="modal" onclick="event.stopPropagation()">
+            <h2>修改知识库</h2>
+            <div class="form-group">
+                <label>名称</label>
+                <input type="text" id="rename-kb-name" maxlength="100">
+            </div>
+            <div class="form-group">
+                <label>描述</label>
+                <textarea id="rename-kb-desc" placeholder="可选：简要描述知识库用途"></textarea>
+            </div>
+            <div class="error" id="rename-error"></div>
+            <div class="modal-actions">
+                <button class="btn btn-cancel" onclick="closeRenameModal()">取消</button>
+                <button class="btn btn-primary" onclick="confirmRenameKB()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 上传文档弹窗（批量上传，支持拖拽） -->
+    <div class="modal-overlay" id="upload-modal-overlay" onclick="closeUploadModal(event)">
+        <div class="modal batch-upload-modal" onclick="event.stopPropagation()">
+            <h2>上传文档（批量）</h2>
+            <div class="drop-zone" id="drop-zone"
+                 onclick="document.getElementById('batch-file-input').click()"
+                 ondragover="event.preventDefault(); this.classList.add('dragover')"
+                 ondragleave="this.classList.remove('dragover')"
+                 ondrop="handleDrop(event)">
+                <div class="drop-zone-icon">&#8682;</div>
+                <div class="drop-zone-text">点击选择文件，或将文件拖拽到此处</div>
+                <div class="drop-zone-hint">支持 PDF / DOCX / TXT / MD，单次最多 50 个文件</div>
+                <input type="file" id="batch-file-input" accept=".pdf,.docx,.txt,.md"
+                       multiple onchange="handleFileSelect(event)">
+            </div>
+            <div class="batch-summary" id="batch-summary" style="display:none;"></div>
+            <div class="batch-file-list" id="batch-file-list"></div>
+            <div class="error" id="upload-error"></div>
+            <div class="modal-actions">
+                <button class="btn btn-cancel" onclick="closeUploadModal()">取消</button>
+                <button class="btn btn-primary" id="batch-upload-btn" onclick="uploadBatch()">开始上传</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 分块预览弹窗 -->
+    <div class="modal-overlay" id="preview-modal-overlay" onclick="closePreviewModal(event)">
+        <div class="modal preview-modal" onclick="event.stopPropagation()">
+            <div class="preview-header">
+                <h2>分块预览</h2>
+                <span class="preview-params" id="preview-params"></span>
+            </div>
+            <div style="display:flex; gap:8px; align-items:flex-end; margin-bottom:12px;">
+                <div class="form-group" style="margin:0; flex:1;">
+                    <label>分块大小</label>
+                    <input type="number" id="preview-chunk-size" value="800" min="100" max="2000" style="width:100%;">
+                </div>
+                <div class="form-group" style="margin:0; flex:1;">
+                    <label>分块重叠</label>
+                    <input type="number" id="preview-chunk-overlap" value="100" min="0" max="1000" style="width:100%;">
+                </div>
+                <button class="btn btn-primary btn-sm" id="preview-refresh-btn" onclick="repreviewChunks()">重新预览</button>
+            </div>
+            <div class="preview-summary" id="preview-summary"></div>
+            <div class="chunk-list" id="chunk-list"></div>
+            <div id="chunk-pagination" style="display:none; justify-content:center; gap:6px; margin-top:12px;"></div>
+            <div class="modal-actions">
+                <button class="btn btn-cancel" onclick="closePreviewModal()">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 自动生成索引问题弹窗 -->
+    <div class="modal-overlay" id="build-modal-overlay" onclick="closeBuildModal(event)">
+        <div class="modal build-modal" onclick="event.stopPropagation()">
+            <h2>自动生成索引问题</h2>
+            <div class="form-group">
+                <label>Prompt 模板</label>
+                <textarea id="build-prompt"></textarea>
+                <div class="build-hint">{data} 将被替换为每个 chunk 的内容。LLM 会返回包含 &lt;question&gt; 标签的回答。</div>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-cancel" onclick="closeBuildModal()">取消</button>
+                <button class="btn btn-build" id="build-confirm-btn" onclick="confirmBuild()">开始生成</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 创建索引问题弹窗 -->
+    <div class="modal-overlay" id="create-index-modal-overlay" onclick="closeCreateIndexModal(event)">
+        <div class="modal" onclick="event.stopPropagation()">
+            <h2>新增索引问题</h2>
+            <div class="form-group">
+                <label>索引问题 *</label>
+                <textarea id="create-index-question" placeholder="请输入索引问题内容" style="height:80px;"></textarea>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-cancel" onclick="closeCreateIndexModal()">取消</button>
+                <button class="btn btn-primary" id="create-index-confirm-btn" onclick="confirmCreateIndex()">确定</button>
+            </div>
+        </div>
+    </div>
+        </div> <!-- 关闭 main-app -->
+    </div> <!-- 关闭 container -->
+
+    <script>
+        const API = '/api/kb';
+        let currentKB = null;
+        let currentUser = null;
+        let isRegisterMode = false;
+
+        // 轮询定时器
+        let docStatusTimer = null;
+        let taskTimer = null;
+        let docPollErrors = 0;
+
+        // ── 认证逻辑 ─────────────────────────
+
+        async function checkAuth() {
+            try {
+                const resp = await fetch('/api/auth/me');
+                if (resp.ok) {
+                    const result = await resp.json();
+                    currentUser = result.data;
+                    document.getElementById('current-username').textContent =
+                        currentUser.display_name || currentUser.username;
+                    document.getElementById('current-role').textContent =
+                        currentUser.role === 'admin' ? '(管理员)' : '';
+                    document.getElementById('auth-overlay').style.display = 'none';
+                    document.getElementById('main-app').style.display = 'block';
+                    loadKBs();
+                } else {
+                    showLoginPage();
+                }
+            } catch (e) {
+                showLoginPage();
+            }
+        }
+
+        function showLoginPage() {
+            document.getElementById('auth-overlay').style.display = 'flex';
+            document.getElementById('main-app').style.display = 'none';
+        }
+
+        function toggleAuthMode() {
+            isRegisterMode = !isRegisterMode;
+            document.getElementById('auth-title').textContent = isRegisterMode ? '注册' : '登录';
+            const btn = document.querySelector('.auth-card .btn-submit');
+            btn.textContent = isRegisterMode ? '注册' : '登录';
+            document.getElementById('auth-display-group').style.display = isRegisterMode ? 'block' : 'none';
+            document.getElementById('auth-switch').innerHTML = isRegisterMode
+                ? '已有账号？<a onclick="toggleAuthMode()">去登录</a>'
+                : '还没有账号？<a onclick="toggleAuthMode()">立即注册</a>';
+        }
+
+        async function submitAuth() {
+            const username = document.getElementById('auth-username').value.trim();
+            const password = document.getElementById('auth-password').value;
+            const display = document.getElementById('auth-display').value.trim();
+            const errorEl = document.getElementById('auth-error');
+
+            if (!username || !password) {
+                errorEl.textContent = '用户名和密码不能为空';
+                errorEl.style.display = 'block';
+                return;
+            }
+
+            const url = isRegisterMode ? '/api/auth/register' : '/api/auth/login';
+            const body = isRegisterMode
+                ? { username, password, display_name: display || null }
+                : { username, password };
+
+            const resp = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+            });
+
+            if (resp.ok) {
+                await checkAuth();
+            } else {
+                const data = await resp.json();
+                errorEl.textContent = data.detail || '操作失败';
+                errorEl.style.display = 'block';
+            }
+        }
+
+        async function logout() {
+            await fetch('/api/auth/logout', { method: 'POST' });
+            currentUser = null;
+            showLoginPage();
+        }
+
+        // apiFetch 封装：所有业务 fetch 调用统一使用此函数，401 时自动跳转登录
+        async function apiFetch(url, options = {}) {
+            const resp = await fetch(url, options);
+            if (resp.status === 401) {
+                showLoginPage();
+                throw new Error('未登录，请重新登录');
+            }
+            return resp;
+        }
+
+        // 文档状态轮询（上传后自动启动，全部终态自动停止）
+        function startDocStatusPolling() {
+            stopDocStatusPolling();
+            docPollErrors = 0;
+            docStatusTimer = setInterval(async () => {
+                try {
+                    const resp = await apiFetch(`/api/documents?kb_id=${currentKB.kb_id}`);
+                    if (!resp.ok) throw new Error('请求失败');
+                    const result = await resp.json();
+                    loadDocuments(currentKB.kb_id);
+                    docPollErrors = 0;
+                    const allDone = result.data.items.every(d =>
+                        !d.task_status || d.task_status === 'completed' || d.task_status === 'failed'
+                    );
+                    if (allDone) stopDocStatusPolling();
+                } catch (e) {
+                    docPollErrors++;
+                    if (docPollErrors >= 3) {
+                        stopDocStatusPolling();
+                        console.warn('[docPoll] 连续 3 次轮询失败，已停止');
+                    }
+                }
+            }, 2000);
+        }
+
+        function stopDocStatusPolling() {
+            if (docStatusTimer) { clearInterval(docStatusTimer); docStatusTimer = null; }
+        }
+
+        // ── 知识库列表 ──────────────────────────────────
+
+        let searchTimer = null;
+        let currentPage = 1;
+        const PAGE_SIZE = 10;
+
+        function debounceSearchKBs() {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => { currentPage = 1; searchKBs(); }, 300);
+        }
+
+        async function searchKBs() {
+            currentPage = 1;
+            const keyword = document.getElementById('kb-search').value.trim();
+            await loadKBs(keyword, currentPage);
+        }
+
+        async function loadKBs(keyword = '', page = 1) {
+            try {
+                const params = new URLSearchParams();
+                if (keyword) params.set('keyword', keyword);
+                params.set('page', page);
+                params.set('page_size', PAGE_SIZE);
+                const url = `${API}?${params}`;
+                const resp = await apiFetch(url);
+                if (!resp.ok) {
+                    console.error('获取知识库列表失败:', resp.status);
+                    return;
+                }
+                const result = await resp.json();
+                const data = result.data || {};
+                const items = data.items || [];
+                const total = data.total || 0;
+                const list = document.getElementById('kb-list');
+                const empty = document.getElementById('empty-state');
+
+                list.innerHTML = '';
+                document.getElementById('kb-count').textContent = `共 ${total} 个知识库`;
+
+                if (items.length === 0) {
+                    empty.style.display = 'block';
+                    document.getElementById('kb-pagination').style.display = 'none';
+                    return;
+                }
+                empty.style.display = 'none';
+
+                items.forEach(kb => {
+                    const li = document.createElement('li');
+                    li.className = 'kb-item';
+                    li.onclick = (e) => {
+                        if (e.target.tagName === 'BUTTON') return;
+                        showKBDetail(kb);
+                    };
+                    li.innerHTML = `
+                        <div>
+                            <div class="kb-name">${escHTML(kb.name)}</div>
+                            ${kb.description ? `<div class="kb-desc">${escHTML(kb.description)}</div>` : ''}
+                            <div class="kb-meta">分块: ${kb.chunk_size} | 重叠: ${kb.chunk_overlap} | 文档: ${kb.doc_count || 0} | 总块: ${kb.chunk_count || 0}</div>
+                        </div>
+                        <div style="display:flex; gap:6px;">
+                            <button class="btn btn-preview btn-sm" onclick="event.stopPropagation(); viewKBDetail('${kb.kb_id}')">详情</button>
+                            <button class="btn btn-sm" style="background:#fa8c16;color:#fff;" onclick="event.stopPropagation(); openRenameModal('${kb.kb_id}','${escHTML(kb.name)}','${escHTML(kb.description || '')}')">修改</button>
+                            <button class="btn btn-danger btn-sm" onclick="event.stopPropagation(); deleteKB('${kb.kb_id}')">删除</button>
+                        </div>
+                    `;
+                    list.appendChild(li);
+                });
+
+                renderPagination(total, page, keyword);
+            } catch (e) {
+                console.error('加载知识库列表异常:', e);
+            }
+        }
+
+        function renderPagination(total, page, keyword) {
+            const totalPages = Math.ceil(total / PAGE_SIZE);
+            const container = document.getElementById('kb-pagination');
+            if (totalPages <= 1) {
+                container.style.display = 'none';
+                return;
+            }
+            container.style.display = 'flex';
+            container.innerHTML = '';
+
+            const prevBtn = document.createElement('button');
+            prevBtn.className = 'btn btn-sm btn-cancel';
+            prevBtn.textContent = '上一页';
+            prevBtn.disabled = page <= 1;
+            prevBtn.onclick = () => { currentPage = page - 1; loadKBs(keyword, currentPage); };
+            container.appendChild(prevBtn);
+
+            for (let i = 1; i <= totalPages; i++) {
+                const btn = document.createElement('button');
+                btn.className = 'btn btn-sm ' + (i === page ? 'btn-primary' : 'btn-cancel');
+                btn.textContent = i;
+                btn.onclick = () => { currentPage = i; loadKBs(keyword, i); };
+                container.appendChild(btn);
+            }
+
+            const nextBtn = document.createElement('button');
+            nextBtn.className = 'btn btn-sm btn-cancel';
+            nextBtn.textContent = '下一页';
+            nextBtn.disabled = page >= totalPages;
+            nextBtn.onclick = () => { currentPage = page + 1; loadKBs(keyword, currentPage); };
+            container.appendChild(nextBtn);
+        }
+
+        // 查看知识库详情弹窗
+        async function viewKBDetail(kbId) {
+            try {
+                const resp = await apiFetch(`${API}/${kbId}`);
+                if (!resp.ok) {
+                    alert('获取知识库详情失败');
+                    return;
+                }
+                const result = await resp.json();
+                const kb = result.data;
+                const content = document.getElementById('kb-detail-content');
+                content.innerHTML = `
+                    <div><strong>ID：</strong>${escHTML(kb.kb_id)}</div>
+                    <div><strong>名称：</strong>${escHTML(kb.name)}</div>
+                    <div><strong>描述：</strong>${kb.description ? escHTML(kb.description) : '无'}</div>
+                    <div><strong>分块大小：</strong>${kb.chunk_size}</div>
+                    <div><strong>分块重叠：</strong>${kb.chunk_overlap}</div>
+                    <div><strong>文档数：</strong>${kb.doc_count || 0}</div>
+                    <div><strong>总块数：</strong>${kb.chunk_count || 0}</div>
+                    <div><strong>创建时间：</strong>${kb.created_at || '未知'}</div>
+                    <div><strong>更新时间：</strong>${kb.updated_at || '未知'}</div>
+                `;
+                document.getElementById('kb-detail-modal-overlay').classList.add('active');
+            } catch (e) {
+                console.error('获取知识库详情异常:', e);
+            }
+        }
+
+        function closeKBDetailModal(e) {
+            if (e && e.target !== document.getElementById('kb-detail-modal-overlay')) return;
+            document.getElementById('kb-detail-modal-overlay').classList.remove('active');
+        }
+
+        // 修改知识库
+        let renamingKBId = null;
+
+        function openRenameModal(kbId, name, desc) {
+            renamingKBId = kbId;
+            document.getElementById('rename-kb-name').value = name;
+            document.getElementById('rename-kb-desc').value = desc;
+            document.getElementById('rename-error').style.display = 'none';
+            document.getElementById('kb-rename-modal-overlay').classList.add('active');
+        }
+
+        function closeRenameModal(e) {
+            if (e && e.target !== document.getElementById('kb-rename-modal-overlay')) return;
+            document.getElementById('kb-rename-modal-overlay').classList.remove('active');
+            renamingKBId = null;
+        }
+
+        async function confirmRenameKB() {
+            if (!renamingKBId) return;
+            const name = document.getElementById('rename-kb-name').value.trim();
+            const desc = document.getElementById('rename-kb-desc').value.trim();
+            const errorEl = document.getElementById('rename-error');
+
+            if (!name) {
+                errorEl.textContent = '名称不能为空';
+                errorEl.style.display = 'block';
+                return;
+            }
+
+            try {
+                const resp = await apiFetch(`${API}/${renamingKBId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name: name, description: desc || null }),
+                });
+                if (resp.ok) {
+                    closeRenameModal();
+                    const keyword = document.getElementById('kb-search').value.trim();
+                    loadKBs(keyword, currentPage);
+                } else {
+                    const data = await resp.json();
+                    errorEl.textContent = data.detail?.message || data.detail || '修改失败';
+                    errorEl.style.display = 'block';
+                }
+            } catch (e) {
+                errorEl.textContent = '请求失败: ' + e.message;
+                errorEl.style.display = 'block';
+            }
+        }
+
+        // 创建知识库
+        async function createKB() {
+            const name = document.getElementById('kb-name').value.trim();
+            const desc = document.getElementById('kb-desc').value.trim();
+            const chunkSize = parseInt(document.getElementById('kb-chunk-size').value) || 800;
+            const chunkOverlap = parseInt(document.getElementById('kb-chunk-overlap').value) || 100;
+            const errorEl = document.getElementById('create-error');
+
+            if (!name) {
+                errorEl.textContent = '名称不能为空';
+                errorEl.style.display = 'block';
+                return;
+            }
+
+            const resp = await fetch(API, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    name: name,
+                    description: desc || null,
+                    chunk_size: chunkSize,
+                    chunk_overlap: chunkOverlap
+                })
+            });
+
+            if (resp.ok) {
+                closeModal();
+                document.getElementById('kb-name').value = '';
+                document.getElementById('kb-desc').value = '';
+                errorEl.style.display = 'none';
+                loadKBs();
+            } else {
+                const data = await resp.json();
+                errorEl.textContent = data.detail?.message || data.detail || '创建失败';
+                errorEl.style.display = 'block';
+            }
+        }
+
+        // 删除知识库
+        async function deleteKB(kbId) {
+            if (!confirm('确定要删除这个知识库吗？删除后无法恢复。')) return;
+            const resp = await fetch(`${API}/${kbId}`, { method: 'DELETE' });
+            if (resp.ok) loadKBs();
+            else alert('删除失败');
+        }
+
+        // ── 知识库详情（文档管理 + 召回测试）────────────────
+
+        function showKBDetail(kb) {
+            currentKB = kb;
+            document.getElementById('kb-view').style.display = 'none';
+            document.getElementById('doc-view').style.display = 'block';
+            document.getElementById('detail-kb-name').textContent = kb.name;
+            document.getElementById('detail-kb-info').textContent =
+                `分块大小: ${kb.chunk_size} | 重叠: ${kb.chunk_overlap} | 创建: ${kb.created_at || ''}`;
+            switchTab('documents');
+            loadDocuments(kb.kb_id);
+        }
+
+        function backToKBList() {
+            currentKB = null;
+            document.getElementById('doc-view').style.display = 'none';
+            document.getElementById('kb-view').style.display = 'block';
+            loadKBs();
+        }
+
+        // Tab 切换
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-item').forEach(el => el.classList.remove('active'));
+            document.getElementById('tab-documents').style.display = 'none';
+            document.getElementById('tab-recall').style.display = 'none';
+            document.getElementById('tab-qa').style.display = 'none';
+            document.getElementById('tab-index').style.display = 'none';
+            document.getElementById('tab-tasks').style.display = 'none';
+
+            if (tab === 'documents') {
+                document.querySelectorAll('.tab-item')[0].classList.add('active');
+                document.getElementById('tab-documents').style.display = 'block';
+            } else if (tab === 'recall') {
+                document.querySelectorAll('.tab-item')[1].classList.add('active');
+                document.getElementById('tab-recall').style.display = 'block';
+            } else if (tab === 'qa') {
+                document.querySelectorAll('.tab-item')[2].classList.add('active');
+                document.getElementById('tab-qa').style.display = 'block';
+            } else if (tab === 'index') {
+                document.querySelectorAll('.tab-item')[3].classList.add('active');
+                document.getElementById('tab-index').style.display = 'block';
+                loadIndexQuestions();
+            } else if (tab === 'tasks') {
+                document.querySelectorAll('.tab-item')[4].classList.add('active');
+                document.getElementById('tab-tasks').style.display = 'block';
+                loadTasks();
+            }
+        }
+
+        async function loadDocuments(kbId) {
+            const resp = await fetch(`/api/documents?kb_id=${kbId}`);
+            const result = await resp.json();
+            const items = result.data.items;
+            const list = document.getElementById('doc-list');
+            const empty = document.getElementById('doc-empty-state');
+
+            list.innerHTML = '';
+
+            if (items.length === 0) {
+                empty.style.display = 'block';
+                return;
+            }
+            empty.style.display = 'none';
+
+            items.forEach(doc => {
+                const status = doc.task_status || 'completed';
+                const statusLabels = { uploaded: '待处理', parsing: '解析中', indexing: '索引中', completed: '已完成', failed: '失败' };
+                const li = document.createElement('li');
+                li.className = 'doc-item';
+                li.innerHTML = `
+                    <div>
+                        <div class="doc-name">${escHTML(doc.filename)}<span class="doc-status ${status}">${statusLabels[status] || status}</span></div>
+                        <div class="doc-meta">${formatFileSize(doc.file_size)} | 分块: ${doc.chunk_count || 0} | 上传: ${doc.created_at || ''}</div>
+                    </div>
+                    <div class="doc-actions">
+                        <button class="btn btn-preview btn-sm" onclick="previewChunks('${doc.doc_id}')">预览分块</button>
+                        <button class="btn btn-danger btn-sm" onclick="deleteDoc('${doc.doc_id}', '${escHTML(doc.filename)}')">删除</button>
+                    </div>
+                `;
+                list.appendChild(li);
+            });
+        }
+
+        // ── 召回测试 ──────────────────────────────────
+
+        async function runRecall() {
+            const query = document.getElementById('recall-query').value.trim();
+            if (!query) {
+                alert('请输入查询文本');
+                return;
+            }
+
+            const errorEl = document.getElementById('recall-error');
+            const loadingEl = document.getElementById('recall-loading');
+            const resultsEl = document.getElementById('recall-results');
+            const btnEl = document.getElementById('recall-btn');
+
+            errorEl.style.display = 'none';
+            loadingEl.style.display = 'block';
+            resultsEl.style.display = 'none';
+            btnEl.disabled = true;
+
+            const payload = {
+                query: query,
+                retrieval_mode: document.getElementById('recall-mode').value,
+                top_k: parseInt(document.getElementById('recall-top-k').value) || 5,
+                candidate_k: parseInt(document.getElementById('recall-candidate-k').value) || 20,
+                min_score: parseFloat(document.getElementById('recall-min-score').value) || 0,
+                dense_weight: parseFloat(document.getElementById('recall-dense-weight').value) || 0.5,
+                sparse_weight: parseFloat(document.getElementById('recall-sparse-weight').value) || 0.5,
+                enable_rerank: document.getElementById('recall-rerank').checked,
+                enable_index: document.getElementById('recall-enable-index').checked,
+                debug: document.getElementById('recall-debug').checked,
+            };
+
+            try {
+                const resp = await fetch(`/api/kb/${currentKB.kb_id}/recall-test`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+
+                if (!resp.ok) {
+                    const errData = await resp.json();
+                    throw new Error(errData.detail || '检索失败');
+                }
+
+                const result = await resp.json();
+                const data = result.data;
+                renderRecallResults(data, payload);
+            } catch (err) {
+                errorEl.textContent = err.message;
+                errorEl.style.display = 'block';
+            } finally {
+                loadingEl.style.display = 'none';
+                btnEl.disabled = false;
+            }
+        }
+
+        function renderRecallResults(data, payload) {
+            const resultsEl = document.getElementById('recall-results');
+            const summaryEl = document.getElementById('recall-summary');
+            const listEl = document.getElementById('recall-result-list');
+
+            resultsEl.style.display = 'block';
+
+            // 摘要信息
+            let debugInfo = '';
+            if (data.debug && Object.keys(data.debug).length > 0) {
+                const d = data.debug;
+                debugInfo = ` | 候选: ${d.retrieval?.milvus_chunk_hits || '-'} + 索引: ${d.retrieval?.index_question_hits || 0} → ${d.retrieval?.after_filter || '-'} | 耗时: ${d.latency_ms || '-'}ms`;
+                if (d.pipeline?.rerank_applied) {
+                    debugInfo += ' | Rerank: 已应用';
+                }
+                if (d.retrieval?.index_boosted > 0) {
+                    debugInfo += ` | 索引提升: ${d.retrieval.index_boosted}`;
+                }
+            }
+
+            summaryEl.textContent = `找到 ${data.total} 条结果 | 平均分数: ${data.avg_similarity} | 模式: ${payload.retrieval_mode}${debugInfo}`;
+
+            // 结果列表
+            listEl.innerHTML = '';
+            if (data.items.length === 0) {
+                listEl.innerHTML = '<div class="empty" style="padding:30px 0;"><p>未找到匹配结果</p></div>';
+                return;
+            }
+
+            data.items.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'recall-item';
+
+                const hitTag = item.hit_source === 'index_question'
+                    ? '<span class="hit-source-tag hit-source-index">索引</span>' : '';
+
+                let scoreTags = `<span class="recall-score-tag score-fused">融合: ${item.fused_score}</span>`;
+                if (item.rerank_score !== null) {
+                    scoreTags += ` <span class="recall-score-tag score-rerank">Rerank: ${item.rerank_score}</span>`;
+                }
+
+                div.innerHTML = `
+                    <div class="recall-item-header">
+                        <span class="recall-rank">#${item.rank}${hitTag}</span>
+                        <div class="recall-scores">
+                            ${scoreTags}
+                            <span>Dense: ${item.dense_sim}</span>
+                            <span>Sparse: ${item.sparse_sim}</span>
+                        </div>
+                    </div>
+                    <div class="recall-source">来源: ${escHTML(item.source || '-')} | 块: ${item.chunk_index}</div>
+                    <div class="recall-content">${highlightKeywords(item.content, payload.query)}</div>
+                `;
+                listEl.appendChild(div);
+            });
+        }
+
+        function highlightKeywords(text, query) {
+            const safe = escHTML(text);
+            const words = query.trim().split(/\s+/).filter(w => w.length > 0);
+            if (words.length === 0) return safe;
+            let result = safe;
+            words.forEach(word => {
+                const safeWord = escHTML(word).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                if (safeWord) {
+                    result = result.replace(new RegExp(safeWord, 'gi'), (m) => `<mark>${m}</mark>`);
+                }
+            });
+            return result;
+        }
+
+        // ── 上传文档 ──────────────────────────────────
+
+        // ── 批量上传 ──────────────────────────────
+        let batchFiles = [];           // [{file, status, taskId, error}]
+        let batchPollTimer = null;
+        const MAX_BATCH_FILES = 50;
+
+        function openUploadModal() {
+            document.getElementById('upload-modal-overlay').classList.add('active');
+            batchFiles = [];
+            document.getElementById('batch-file-input').value = '';
+            document.getElementById('batch-file-list').innerHTML = '';
+            document.getElementById('batch-summary').style.display = 'none';
+            document.getElementById('upload-error').style.display = 'none';
+            const btn = document.getElementById('batch-upload-btn');
+            btn.disabled = false;
+            btn.textContent = '开始上传';
+        }
+
+        function closeUploadModal(e) {
+            if (e && e.target !== document.getElementById('upload-modal-overlay')) return;
+            // 上传进行中不允许关闭，避免轮询泄漏
+            if (batchFiles.some(f => f.status === 'uploading')) return;
+            document.getElementById('upload-modal-overlay').classList.remove('active');
+            stopBatchPolling();
+        }
+
+        function handleFileSelect(event) {
+            const files = Array.from(event.target.files || []);
+            addBatchFiles(files);
+            event.target.value = '';  // 允许重复选择同一文件
+        }
+
+        function handleDrop(event) {
+            event.preventDefault();
+            document.getElementById('drop-zone').classList.remove('dragover');
+            const files = Array.from(event.dataTransfer.files || []);
+            addBatchFiles(files);
+        }
+
+        function addBatchFiles(files) {
+            const allowed = ['.pdf', '.docx', '.txt', '.md'];
+            const errorEl = document.getElementById('upload-error');
+            errorEl.style.display = 'none';
+
+            for (const file of files) {
+                if (batchFiles.length >= MAX_BATCH_FILES) {
+                    errorEl.textContent = `单次最多上传 ${MAX_BATCH_FILES} 个文件`;
+                    errorEl.style.display = 'block';
+                    break;
+                }
+                const ext = (file.name.match(/\.[^.]+$/) || [''])[0].toLowerCase();
+                if (!allowed.includes(ext)) {
+                    // 跳过不支持的类型
+                    continue;
+                }
+                // 去重（按文件名 + 大小）
+                const exists = batchFiles.some(f =>
+                    f.file.name === file.name && f.file.size === file.size
+                );
+                if (exists) continue;
+                batchFiles.push({ file, status: 'pending', taskId: null, error: '' });
+            }
+            renderBatchFileList();
+        }
+
+        function removeBatchFile(index) {
+            if (batchFiles[index] && batchFiles[index].status === 'uploading') return;
+            batchFiles.splice(index, 1);
+            renderBatchFileList();
+        }
+
+        function renderBatchFileList() {
+            const list = document.getElementById('batch-file-list');
+            const summary = document.getElementById('batch-summary');
+            list.innerHTML = '';
+
+            const statusLabels = {
+                pending: '待上传', uploading: '上传中', processing: '处理中',
+                completed: '完成', failed: '失败'
+            };
+
+            if (batchFiles.length === 0) {
+                summary.style.display = 'none';
+                return;
+            }
+
+            batchFiles.forEach((item, idx) => {
+                const row = document.createElement('div');
+                row.className = 'batch-file-item';
+                const sizeKB = (item.file.size / 1024).toFixed(1);
+                let html =
+                    '<div class="batch-file-icon">&#128196;</div>' +
+                    '<div class="batch-file-info">' +
+                        '<div class="batch-file-name">' + escHTML(item.file.name) + '</div>' +
+                        '<div class="batch-file-meta">' + sizeKB + ' KB' +
+                            (item.error ? ' · <span style="color:#ff4d4f;">' + escHTML(item.error) + '</span>' : '') +
+                        '</div>' +
+                    '</div>' +
+                    '<span class="batch-file-status ' + item.status + '">' + statusLabels[item.status] + '</span>';
+                if (item.status === 'pending') {
+                    html += '<button class="batch-file-remove" onclick="removeBatchFile(' + idx + ')">&#215;</button>';
+                }
+                row.innerHTML = html;
+                list.appendChild(row);
+            });
+
+            const pending = batchFiles.filter(f => f.status === 'pending').length;
+            const processing = batchFiles.filter(f => f.status === 'uploading' || f.status === 'processing').length;
+            const completed = batchFiles.filter(f => f.status === 'completed').length;
+            const failed = batchFiles.filter(f => f.status === 'failed').length;
+            summary.style.display = 'block';
+            summary.innerHTML =
+                '共 <strong>' + batchFiles.length + '</strong> 个文件 · ' +
+                '待上传 ' + pending + ' · 处理中 ' + processing + ' · ' +
+                '完成 <strong style="color:#389e0d;">' + completed + '</strong> · ' +
+                '失败 <strong style="color:#ff4d4f;">' + failed + '</strong>';
+        }
+
+        async function uploadBatch() {
+            const errorEl = document.getElementById('upload-error');
+            const btn = document.getElementById('batch-upload-btn');
+            errorEl.style.display = 'none';
+
+            const pendingFiles = batchFiles.filter(f => f.status === 'pending');
+            if (pendingFiles.length === 0) {
+                errorEl.textContent = '没有待上传的文件';
+                errorEl.style.display = 'block';
+                return;
+            }
+            if (pendingFiles.length > MAX_BATCH_FILES) {
+                errorEl.textContent = `单次最多上传 ${MAX_BATCH_FILES} 个文件`;
+                errorEl.style.display = 'block';
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = '上传中...';
+            // 标记为上传中
+            pendingFiles.forEach(f => { f.status = 'uploading'; f.error = ''; });
+            renderBatchFileList();
+
+            const formData = new FormData();
+            formData.append('kb_id', currentKB.kb_id);
+            pendingFiles.forEach(f => formData.append('files', f.file));
+
+            let resp;
+            try {
+                resp = await fetch('/api/documents/upload/batch', {
+                    method: 'POST',
+                    body: formData
+                });
+            } catch (err) {
+                pendingFiles.forEach(f => { f.status = 'failed'; f.error = '请求失败'; });
+                btn.disabled = false;
+                btn.textContent = '开始上传';
+                renderBatchFileList();
+                errorEl.textContent = '上传请求失败: ' + err.message;
+                errorEl.style.display = 'block';
+                return;
+            }
+
+            if (!resp.ok) {
+                let msg = '上传失败';
+                try {
+                    const data = await resp.json();
+                    msg = data.detail?.message || data.detail || msg;
+                } catch (e) {}
+                pendingFiles.forEach(f => { f.status = 'failed'; f.error = msg; });
+                btn.disabled = false;
+                btn.textContent = '开始上传';
+                renderBatchFileList();
+                errorEl.textContent = msg;
+                errorEl.style.display = 'block';
+                return;
+            }
+
+            const result = await resp.json();
+            // 按 filename 匹配回填每个文件的结果
+            const resultMap = {};
+            (result.data.items || []).forEach(item => {
+                resultMap[item.filename] = item;
+            });
+
+            pendingFiles.forEach(f => {
+                const r = resultMap[f.file.name];
+                if (!r) {
+                    f.status = 'failed';
+                    f.error = '未返回处理结果';
+                    return;
+                }
+                if (r.status === 'uploaded' && r.task_id) {
+                    f.status = 'processing';
+                    f.taskId = r.task_id;
+                } else {
+                    f.status = 'failed';
+                    f.error = r.error_message || '上传失败';
+                }
+            });
+
+            renderBatchFileList();
+            btn.disabled = false;
+            btn.textContent = '上传完成';
+
+            // 刷新文档列表 + 任务队列 + 知识库列表
+            loadDocuments(currentKB.kb_id);
+            loadKBs();
+            startDocStatusPolling();
+            loadTasks();
+
+            // 对已入队的任务启动轮询，更新到 完成/失败
+            startBatchPolling();
+        }
+
+        function startBatchPolling() {
+            stopBatchPolling();
+            batchPollTimer = setInterval(pollBatchTasks, 2000);
+            pollBatchTasks();
+        }
+
+        function stopBatchPolling() {
+            if (batchPollTimer) {
+                clearInterval(batchPollTimer);
+                batchPollTimer = null;
+            }
+        }
+
+        async function pollBatchTasks() {
+            const processingFiles = batchFiles.filter(f => f.status === 'processing' && f.taskId);
+            if (processingFiles.length === 0) {
+                stopBatchPolling();
+                updateBatchButton();
+                return;
+            }
+
+            for (const f of processingFiles) {
+                try {
+                    const resp = await fetch(`/api/upload-tasks/${f.taskId}`);
+                    if (resp.ok) {
+                        const result = await resp.json();
+                        const task = result.data;
+                        if (task.status === 'completed') {
+                            f.status = 'completed';
+                        } else if (task.status === 'failed') {
+                            f.status = 'failed';
+                            f.error = task.error_message || '处理失败';
+                        } else if (task.status === 'parse_failed') {
+                            f.status = 'failed';
+                            f.error = task.error_message || '解析失败';
+                        }
+                    }
+                } catch (e) {
+                    // 忽略单次轮询错误
+                }
+            }
+
+            renderBatchFileList();
+            updateBatchButton();
+
+            // 全部终态则停止轮询，并刷新外层列表
+            const stillProcessing = batchFiles.some(f => f.status === 'processing' || f.status === 'uploading');
+            if (!stillProcessing) {
+                stopBatchPolling();
+                loadDocuments(currentKB.kb_id);
+                loadTasks();
+            }
+        }
+
+        function updateBatchButton() {
+            const btn = document.getElementById('batch-upload-btn');
+            const hasProcessing = batchFiles.some(f => f.status === 'processing' || f.status === 'uploading');
+            if (hasProcessing) {
+                btn.disabled = true;
+                btn.textContent = '处理中...';
+            } else {
+                const hasPending = batchFiles.some(f => f.status === 'pending');
+                btn.disabled = false;
+                btn.textContent = hasPending ? '继续上传' : '上传完成';
+            }
+        }
+
+        // 删除文档
+        async function deleteDoc(docId, filename) {
+            if (!confirm(`确定要删除文档 "${filename}" 吗？`)) return;
+            const resp = await fetch(`/api/documents/${docId}`, { method: 'DELETE' });
+            if (resp.ok) {
+                loadDocuments(currentKB.kb_id);
+                loadKBs();
+            } else {
+                alert('删除失败');
+            }
+        }
+
+        // 任务队列管理函数
+        async function loadTasks() {
+            const resp = await apiFetch(`/api/upload-tasks?kb_id=${currentKB.kb_id}`);
+            const result = await resp.json();
+            renderTaskList(result.data.items);
+        }
+
+        function renderTaskList(items) {
+            const list = document.getElementById('task-list');
+            const empty = document.getElementById('task-empty');
+            list.innerHTML = '';
+
+            if (items.length === 0) {
+                empty.style.display = 'block';
+                stopTaskPolling();
+                return;
+            }
+            empty.style.display = 'none';
+
+            const hasRunning = items.some(t =>
+                t.status === 'uploaded' || t.status === 'parsing' || t.status === 'indexing'
+            );
+            if (hasRunning) startTaskPolling();
+            else stopTaskPolling();
+
+            items.forEach(task => {
+                const li = document.createElement('li');
+                li.className = 'task-item';
+                const statusLabels = { uploaded: '待处理', parsing: '解析中', indexing: '索引中', completed: '已完成', failed: '失败' };
+                const progressMap = { uploaded: 10, parsing: 40, indexing: 70, completed: 100, failed: 0 };
+                const progress = progressMap[task.status] || 0;
+                const stepLabels = { uploaded: '等待处理...', parsing: '正在解析文档...', indexing: '正在构建索引...', completed: '任务完成', failed: '任务失败' };
+
+                li.innerHTML = `
+                    <div class="task-header">
+                        <span class="task-filename">${escHTML(task.filename)}</span>
+                        <span class="task-status ${task.status}">${statusLabels[task.status] || task.status}</span>
+                    </div>
+                    <div class="task-progress-bar">
+                        <div class="task-progress-fill ${task.status}" style="width:${progress}%"></div>
+                    </div>
+                    <div class="task-step">${stepLabels[task.status] || ''}</div>
+                    ${task.error ? `<div class="task-error">${escHTML(task.error)}</div>` : ''}
+                    <div class="task-meta">${task.created_at || ''} | 文档 ID: ${task.doc_id || '-'}</div>
+                    <div class="task-actions">
+                        ${task.status === 'failed' ? `<button class="btn btn-sm btn-primary" onclick="retryTask('${task.task_id}')">重试</button>` : ''}
+                        <button class="btn btn-sm btn-danger" onclick="deleteTask('${task.task_id}')">删除</button>
+                    </div>
+                `;
+                list.appendChild(li);
+            });
+        }
+
+        function startTaskPolling() {
+            stopTaskPolling();
+            taskTimer = setInterval(() => {
+                if (currentKB && document.getElementById('tab-tasks').style.display === 'block') {
+                    loadTasks();
+                }
+            }, 2000);
+        }
+
+        function stopTaskPolling() {
+            if (taskTimer) { clearInterval(taskTimer); taskTimer = null; }
+        }
+
+        async function retryTask(taskId) {
+            const resp = await apiFetch(`/api/upload-tasks/${taskId}/retry`, { method: 'POST' });
+            if (resp.ok) { loadTasks(); startDocStatusPolling(); }
+            else { const data = await resp.json(); alert(data.detail || '重试失败'); }
+        }
+
+        async function deleteTask(taskId) {
+            if (!confirm('确定要删除这条任务记录吗？')) return;
+            const resp = await apiFetch(`/api/upload-tasks/${taskId}`, { method: 'DELETE' });
+            if (resp.ok) loadTasks(); else alert('删除失败');
+        }
+
+        // ── 分块预览 ──────────────────────────────────
+
+        let previewDocId = null;
+        let previewAllChunks = [];
+        let previewCurrentPage = 1;
+        const CHUNK_PAGE_SIZE = 20;
+
+        async function previewChunks(docId) {
+            previewDocId = docId;
+            const chunkSize = currentKB ? currentKB.chunk_size : 800;
+            const chunkOverlap = currentKB ? currentKB.chunk_overlap : 100;
+            document.getElementById('preview-chunk-size').value = chunkSize;
+            document.getElementById('preview-chunk-overlap').value = chunkOverlap;
+            document.getElementById('preview-modal-overlay').classList.add('active');
+            await fetchPreviewChunks(docId, chunkSize, chunkOverlap);
+        }
+
+        async function repreviewChunks() {
+            if (!previewDocId) return;
+            const chunkSize = parseInt(document.getElementById('preview-chunk-size').value) || 800;
+            const chunkOverlap = parseInt(document.getElementById('preview-chunk-overlap').value) || 0;
+            const btn = document.getElementById('preview-refresh-btn');
+            btn.disabled = true; btn.textContent = '加载中...';
+            try {
+                await fetchPreviewChunks(previewDocId, chunkSize, chunkOverlap);
+            } finally {
+                btn.disabled = false; btn.textContent = '重新预览';
+            }
+        }
+
+        async function fetchPreviewChunks(docId, chunkSize, chunkOverlap) {
+            const formData = new FormData();
+            formData.append('chunk_size', chunkSize);
+            formData.append('chunk_overlap', chunkOverlap);
+
+            const resp = await fetch(`/api/documents/${docId}/preview-chunks`, {
+                method: 'POST',
+                body: formData
+            });
+
+            if (!resp.ok) {
+                alert('预览失败');
+                return;
+            }
+
+            const result = await resp.json();
+            const data = result.data;
+
+            document.getElementById('preview-params').textContent =
+                `分块大小: ${data.chunk_size} | 重叠: ${data.chunk_overlap}`;
+
+            // 存储全部数据，分页渲染
+            previewAllChunks = data.chunks || [];
+            previewCurrentPage = 1;
+
+            const totalChars = previewAllChunks.reduce((sum, c) => sum + c.chars, 0);
+            document.getElementById('preview-summary').textContent =
+                `共 ${data.total_chunks} 个文本块，总字符数 ${totalChars}`;
+
+            renderChunkPage();
+        }
+
+        function renderChunkPage() {
+            const total = previewAllChunks.length;
+            const totalPages = Math.ceil(total / CHUNK_PAGE_SIZE);
+            const page = previewCurrentPage;
+            const start = (page - 1) * CHUNK_PAGE_SIZE;
+            const end = Math.min(start + CHUNK_PAGE_SIZE, total);
+            const pageChunks = previewAllChunks.slice(start, end);
+
+            const chunkList = document.getElementById('chunk-list');
+            chunkList.innerHTML = '';
+            pageChunks.forEach(chunk => {
+                const div = document.createElement('div');
+                div.className = 'chunk-item';
+                div.innerHTML = `
+                    <div class="chunk-header">
+                        <span class="chunk-index">块 #${chunk.chunk_index}</span>
+                        <span class="chunk-chars">${chunk.chars} 字符</span>
+                    </div>
+                    <div class="chunk-content">${escHTML(chunk.content)}</div>
+                `;
+                chunkList.appendChild(div);
+            });
+
+            const pagination = document.getElementById('chunk-pagination');
+            if (totalPages <= 1) {
+                pagination.style.display = 'none';
+                return;
+            }
+            pagination.style.display = 'flex';
+            pagination.innerHTML = '';
+
+            const prevBtn = document.createElement('button');
+            prevBtn.className = 'btn btn-sm btn-cancel';
+            prevBtn.textContent = '上一页';
+            prevBtn.disabled = page <= 1;
+            prevBtn.onclick = () => { previewCurrentPage--; renderChunkPage(); };
+            pagination.appendChild(prevBtn);
+
+            const info = document.createElement('span');
+            info.style.cssText = 'font-size:13px; color:#666; padding:4px 12px; align-self:center;';
+            info.textContent = `${page} / ${totalPages} 页（第 ${start + 1}-${end} 块）`;
+            pagination.appendChild(info);
+
+            const nextBtn = document.createElement('button');
+            nextBtn.className = 'btn btn-sm btn-cancel';
+            nextBtn.textContent = '下一页';
+            nextBtn.disabled = page >= totalPages;
+            nextBtn.onclick = () => { previewCurrentPage++; renderChunkPage(); };
+            pagination.appendChild(nextBtn);
+        }
+
+        function closePreviewModal(e) {
+            if (e && e.target !== document.getElementById('preview-modal-overlay')) return;
+            document.getElementById('preview-modal-overlay').classList.remove('active');
+        }
+
+        // ── RAG 问答 ──────────────────────────────────
+
+        function openQA() {
+            location.href = `/ui/index.html?kb_id=${currentKB.kb_id}`;
+        }
+
+        // ── 索引问题管理（双栏布局）───────────────────────
+
+        let selectedIndexId = null;     // 当前选中的索引问题 ID
+        let editingIndexId = null;      // 当前正在编辑的索引问题 ID
+        let debounceTimer = null;        // 关键词筛选防抖
+
+        // ── 全局 loading 遮罩 ──────────────────────────
+
+        function showLoading(msg) {
+            const el = document.getElementById('global-loading');
+            if (msg) el.querySelector('span').textContent = msg;
+            el.classList.add('active');
+        }
+        function hideLoading() {
+            document.getElementById('global-loading').classList.remove('active');
+        }
+
+        // ── 索引问题列表渲染 ──────────────────────────
+
+        async function loadIndexQuestions() {
+            if (!currentKB) return;
+            const resp = await fetch(`/api/kb/${currentKB.kb_id}/index-questions`);
+            const result = await resp.json();
+            const list = document.getElementById('idx-list');
+            const empty = document.getElementById('idx-empty');
+
+            list.innerHTML = '';
+            if (result.data.items.length === 0) {
+                empty.style.display = 'block';
+                return;
+            }
+            empty.style.display = 'none';
+
+            result.data.items.forEach(iq => {
+                const li = document.createElement('li');
+                const isActive = iq.index_id === selectedIndexId;
+                const isEditing = iq.index_id === editingIndexId;
+                li.className = 'idx-item' + (isActive ? ' active' : '');
+
+                li.onclick = (e) => {
+                    if (e.target.tagName === 'BUTTON' || e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+                    selectIndexQuestion(iq.index_id);
+                };
+
+                const sourceTag = iq.source === 'ai'
+                    ? '<span class="idx-source-tag idx-source-ai">AI</span>'
+                    : '<span class="idx-source-tag idx-source-manual">手动</span>';
+
+                li.innerHTML = `
+                    <div class="idx-question" id="iq-view-${iq.index_id}" style="${isEditing ? 'display:none;' : ''}">${escHTML(iq.question)}</div>
+                    <div class="idx-edit-area" id="iq-edit-${iq.index_id}" style="display:${isEditing ? 'grid' : 'none'};">
+                        <textarea id="iq-edit-input-${iq.index_id}">${escHTML(iq.question)}</textarea>
+                        <div class="idx-edit-actions">
+                            <button class="btn btn-sm btn-primary" onclick="event.stopPropagation(); saveIndexQuestion('${iq.index_id}')">保存</button>
+                            <button class="btn btn-sm btn-cancel" onclick="event.stopPropagation(); cancelEditIndex()">取消</button>
+                        </div>
+                    </div>
+                    <div class="idx-row">
+                        <div class="idx-tags">${sourceTag}<span class="idx-link-count">${iq.link_count || 0} 绑定</span></div>
+                        <div class="idx-actions">
+                            <button class="btn btn-sm" style="background:#f0f0f0;" onclick="event.stopPropagation(); editIndexQuestion('${iq.index_id}')" title="编辑">✎</button>
+                            <button class="btn btn-sm btn-danger" onclick="event.stopPropagation(); deleteIndexQuestion('${iq.index_id}')" title="删除">✕</button>
+                        </div>
+                    </div>
+                    <div class="idx-meta">${iq.created_at || ''}</div>
+                `;
+                list.appendChild(li);
+            });
+        }
+
+        function selectIndexQuestion(indexId) {
+            selectedIndexId = indexId;
+            editingIndexId = null;
+            loadIndexQuestions();    // 刷新 active 状态
+            loadCandidates();        // 加载右侧候选列表
+            loadFileFilter();        // 更新文件筛选下拉
+        }
+
+        async function loadFileFilter() {
+            if (!currentKB || !selectedIndexId) return;
+            const resp = await fetch(`/api/kb/${currentKB.kb_id}/index-chunk-candidates?index_id=${selectedIndexId}`);
+            const result = await resp.json();
+            const items = result.data.items;
+
+            // 提取去重文件名
+            const files = [...new Set(items.map(c => c.source).filter(Boolean))].sort();
+            const select = document.getElementById('filter-file-name');
+            const currentVal = select.value;
+            select.innerHTML = '<option value="">全部文件</option>';
+            files.forEach(f => {
+                select.innerHTML += `<option value="${escHTML(f)}">${escHTML(f)}</option>`;
+            });
+            // 恢复之前的选择
+            if (files.includes(currentVal)) select.value = currentVal;
+        }
+
+        async function loadCandidates() {
+            if (!currentKB || !selectedIndexId) {
+                document.getElementById('candidate-list').innerHTML = '';
+                document.getElementById('candidate-empty').style.display = 'block';
+                document.getElementById('candidate-title').textContent = 'Chunk 候选列表';
+                document.getElementById('candidate-count').textContent = '';
+                return;
+            }
+
+            const params = new URLSearchParams({ index_id: selectedIndexId });
+            const linkFilter = document.getElementById('filter-link-status').value;
+            const fileName = document.getElementById('filter-file-name').value;
+            const keyword = document.getElementById('filter-keyword').value.trim();
+            if (linkFilter !== 'all') params.set('link_filter', linkFilter);
+            if (fileName) params.set('file_name', fileName);
+            if (keyword) params.set('keyword', keyword);
+
+            const resp = await fetch(`/api/kb/${currentKB.kb_id}/index-chunk-candidates?${params}`);
+            const result = await resp.json();
+            const items = result.data.items;
+            const listEl = document.getElementById('candidate-list');
+            const emptyEl = document.getElementById('candidate-empty');
+
+            // 更新标题
+            const selectedQ = document.querySelector('.idx-item.active .idx-question span');
+            document.getElementById('candidate-title').textContent = selectedQ ? selectedQ.textContent.substring(0, 30) : 'Chunk 候选';
+            document.getElementById('candidate-count').textContent = `共 ${items.length} 条`;
+
+            if (items.length === 0) {
+                listEl.innerHTML = '';
+                emptyEl.style.display = 'block';
+                emptyEl.querySelector('p').textContent = '无匹配的 chunk';
+                return;
+            }
+            emptyEl.style.display = 'none';
+
+            listEl.innerHTML = '';
+            items.forEach(chunk => {
+                const div = document.createElement('div');
+                div.className = 'candidate-item' + (chunk.linked ? ' linked' : '');
+                div.innerHTML = `
+                    <input type="checkbox" class="candidate-check" ${chunk.linked ? 'checked' : ''}
+                           onchange="toggleLink(this, '${chunk.chunk_id}')">
+                    <div class="candidate-info">
+                        <div class="candidate-source">
+                            ${escHTML(chunk.source || '未知文件')} #${chunk.chunk_index}
+                            ${chunk.linked ? '<span class="linked-badge">已关联</span>' : ''}
+                        </div>
+                        <div class="candidate-content">${escHTML(chunk.content || '')}</div>
+                    </div>
+                `;
+                listEl.appendChild(div);
+            });
+        }
+
+        function debounceLoadCandidates() {
+            clearTimeout(debounceTimer);
+            debounceTimer = setTimeout(() => loadCandidates(), 300);
+        }
+
+        async function toggleLink(checkbox, chunkId) {
+            if (!currentKB || !selectedIndexId) return;
+
+            if (checkbox.checked) {
+                // 绑定
+                const resp = await fetch(`/api/kb/${currentKB.kb_id}/index-questions/${selectedIndexId}/links`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ items: [{ chunk_id: chunkId }] }),
+                });
+                if (resp.ok) {
+                    checkbox.closest('.candidate-item').classList.add('linked');
+                    // 添加已关联标签
+                    const sourceEl = checkbox.closest('.candidate-item').querySelector('.candidate-source');
+                    if (!sourceEl.querySelector('.linked-badge')) {
+                        sourceEl.innerHTML += '<span class="linked-badge">已关联</span>';
+                    }
+                    loadIndexQuestions();  // 刷新 link_count
+                } else {
+                    checkbox.checked = false;
+                    alert('绑定失败');
+                }
+            } else {
+                // 解绑
+                const resp = await fetch(`/api/kb/${currentKB.kb_id}/index-questions/${selectedIndexId}/links`, {
+                    method: 'DELETE',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ chunk_id: chunkId }),
+                });
+                if (resp.ok) {
+                    checkbox.closest('.candidate-item').classList.remove('linked');
+                    const badge = checkbox.closest('.candidate-item').querySelector('.linked-badge');
+                    if (badge) badge.remove();
+                    loadIndexQuestions();  // 刷新 link_count
+                } else {
+                    checkbox.checked = true;
+                    alert('解绑失败');
+                }
+            }
+        }
+
+        // 创建索引问题弹窗
+        function openCreateIndexDialog() {
+            document.getElementById('create-index-question').value = '';
+            document.getElementById('create-index-modal-overlay').classList.add('active');
+            document.getElementById('create-index-question').focus();
+        }
+
+        function closeCreateIndexModal(e) {
+            if (e && e.target !== document.getElementById('create-index-modal-overlay')) return;
+            document.getElementById('create-index-modal-overlay').classList.remove('active');
+        }
+
+        async function confirmCreateIndex() {
+            const textarea = document.getElementById('create-index-question');
+            const question = textarea.value.trim();
+            if (!question) { alert('请输入索引问题'); return; }
+            const btn = document.getElementById('create-index-confirm-btn');
+            btn.disabled = true; btn.textContent = '创建中...';
+            showLoading('正在创建索引问题...');
+            try {
+                const resp = await fetch(`/api/kb/${currentKB.kb_id}/index-questions`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question: question }),
+                });
+                if (resp.ok) {
+                    const data = await resp.json();
+                    closeCreateIndexModal();
+                    selectedIndexId = data.data?.index_id || selectedIndexId;
+                    loadIndexQuestions();
+                    loadCandidates();
+                } else {
+                    const err = await resp.json();
+                    alert(err.detail || '创建失败');
+                }
+            } catch (err) { alert('请求失败: ' + err.message); }
+            finally { btn.disabled = false; btn.textContent = '确定'; hideLoading(); }
+        }
+
+        // 编辑索引问题（行内编辑）
+        function editIndexQuestion(indexId) {
+            if (selectedIndexId !== indexId) {
+                selectedIndexId = indexId;
+                loadCandidates();
+                loadFileFilter();
+            }
+            editingIndexId = indexId;
+            loadIndexQuestions();
+            const input = document.getElementById(`iq-edit-input-${indexId}`);
+            if (input) { input.focus(); input.select(); }
+        }
+
+        async function saveIndexQuestion(indexId) {
+            const input = document.getElementById(`iq-edit-input-${indexId}`);
+            const question = (input?.value || '').trim();
+            if (!question) { alert('索引问题不能为空'); return; }
+            showLoading('正在保存...');
+            try {
+                const resp = await fetch(`/api/kb/${currentKB.kb_id}/index-questions/${indexId}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question: question }),
+                });
+                if (resp.ok) {
+                    editingIndexId = null;
+                    loadIndexQuestions();
+                } else {
+                    const err = await resp.json();
+                    alert(err.detail || '修改失败');
+                }
+            } catch (err) { alert('请求失败: ' + err.message); }
+            finally { hideLoading(); }
+        }
+
+        function cancelEditIndex() {
+            editingIndexId = null;
+            loadIndexQuestions();
+        }
+
+        async function deleteIndexQuestion(indexId) {
+            if (!confirm('确定要删除这个索引问题吗？关联的绑定也会被删除。')) return;
+            await fetch(`/api/kb/${currentKB.kb_id}/index-questions/${indexId}`, { method: 'DELETE' });
+            if (selectedIndexId === indexId) {
+                selectedIndexId = null;
+                document.getElementById('candidate-list').innerHTML = '';
+                document.getElementById('candidate-empty').style.display = 'block';
+            }
+            loadIndexQuestions();
+        }
+
+        // 自动生成：弹窗控制
+        function openBuildDialog() {
+            document.getElementById('build-prompt').value =
+                '内容：{data}\n\n' +
+                '请总结上面的内容，并根据内容总结生成 3 个问题。\n' +
+                '回答要求：\n' +
+                '- 请只输出问题；\n' +
+                '- 请将每个问题放置<question></question>标签中。';
+            document.getElementById('build-modal-overlay').classList.add('active');
+        }
+
+        function closeBuildModal(e) {
+            if (e && e.target !== document.getElementById('build-modal-overlay')) return;
+            document.getElementById('build-modal-overlay').classList.remove('active');
+        }
+
+        async function confirmBuild() {
+            const prompt = document.getElementById('build-prompt').value.trim();
+            const btn = document.getElementById('build-confirm-btn');
+            closeBuildModal();
+            showLoading('正在生成索引问题，请稍候...');
+
+            try {
+                const resp = await fetch(`/api/kb/${currentKB.kb_id}/index-questions/build`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ prompt: prompt || null }),
+                });
+                if (resp.ok) {
+                    const result = await resp.json();
+                    const msg = result.data.errors > 0
+                        ? `已生成 ${result.data.total} 个索引问题，${result.data.errors} 个 chunk 生成失败`
+                        : `已生成 ${result.data.total} 个索引问题`;
+                    alert(msg);
+                    loadIndexQuestions();
+                } else {
+                    const data = await resp.json();
+                    alert(data.detail || '生成失败');
+                }
+            } catch (err) {
+                alert('请求失败: ' + err.message);
+            } finally {
+                hideLoading();
+                btn.disabled = false;
+                btn.textContent = '开始生成';
+            }
+        }
+
+        async function runIndexRetrieve() {
+            const query = document.getElementById('idx-retrieve-query').value.trim();
+            if (!query) { alert('请输入查询文本'); return; }
+
+            const resp = await fetch(`/api/kb/${currentKB.kb_id}/index-retrieve`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ query: query, top_k: 5 }),
+            });
+
+            const resultEl = document.getElementById('idx-retrieve-result');
+            if (!resp.ok) {
+                resultEl.textContent = '检索失败';
+                resultEl.style.display = 'block';
+                return;
+            }
+
+            const data = await resp.json();
+            resultEl.style.display = 'block';
+
+            if (data.data.items.length === 0) {
+                resultEl.textContent = '未命中任何索引问题';
+            } else {
+                resultEl.textContent = `命中 ${data.data.matched_questions} 个索引问题，返回 ${data.data.total} 个相关 chunk`;
+            }
+        }
+
+        // ── 弹窗控制 ──────────────────────────────────
+
+        function openModal() {
+            document.getElementById('modal-overlay').classList.add('active');
+            document.getElementById('kb-name').focus();
+        }
+        function closeModal(e) {
+            if (e && e.target !== document.getElementById('modal-overlay')) return;
+            document.getElementById('modal-overlay').classList.remove('active');
+            document.getElementById('create-error').style.display = 'none';
+        }
+
+        // ── 工具函数 ──────────────────────────────────
+
+        function escHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function formatFileSize(bytes) {
+            if (!bytes) return '0 B';
+            const units = ['B', 'KB', 'MB', 'GB'];
+            let i = 0;
+            let size = bytes;
+            while (size >= 1024 && i < units.length - 1) {
+                size /= 1024;
+                i++;
+            }
+            return `${size.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+        }
+
+        // 页面加载时检查认证状态
+        checkAuth();
+    </script>
+</body>
+</html>
